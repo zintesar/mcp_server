@@ -3,7 +3,7 @@ import { IDatabaseConfig } from './database.interface';
 const isSqlite = () => process.env.DB_CONNECTION === 'sqlite';
 
 function buildConfig(databaseName?: string) {
-  const dialect = isSqlite() ? 'sqlite' : 'postgres';
+  const dialect = isSqlite() ? 'sqlite' : 'mssql';
   const baseConfig: Record<string, unknown> = {
     username: process.env.DB_USER,
     password: process.env.DB_PASS,
@@ -13,8 +13,14 @@ function buildConfig(databaseName?: string) {
     storage: isSqlite() ? process.env.DB_STORAGE || ':memory:' : undefined,
     database: databaseName,
     dialectOptions:
-      dialect === 'postgres' && process.env.DB_USE_UTC !== undefined
-        ? { useUTC: process.env.DB_USE_UTC === 'true' }
+      dialect === 'mssql'
+        ? {
+            options: {
+              encrypt: process.env.DB_ENCRYPT !== 'false',
+              trustServerCertificate:
+                process.env.DB_TRUST_SERVER_CERTIFICATE === 'true',
+            },
+          }
         : {},
     define: {
       timestamps: false,

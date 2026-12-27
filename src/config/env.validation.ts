@@ -30,54 +30,60 @@ class EnvironmentVariables {
   @IsNotEmpty()
   CORS_ALLOWED_ORIGINS: string;
 
-  @IsIn(['postgres', 'sqlite'])
-  DB_CONNECTION: 'postgres' | 'sqlite';
+  @IsIn(['mssql', 'sqlite'])
+  DB_CONNECTION: 'mssql' | 'sqlite';
 
   @ValidateIf((o) => o.DB_CONNECTION === 'sqlite')
   @IsString()
   @IsNotEmpty()
   DB_STORAGE?: string;
 
-  @ValidateIf((o) => o.DB_CONNECTION === 'postgres')
+  @ValidateIf((o) => o.DB_CONNECTION === 'mssql')
   @IsString()
   @IsNotEmpty()
   DB_HOST?: string;
 
-  @ValidateIf((o) => o.DB_CONNECTION === 'postgres')
+  @ValidateIf((o) => o.DB_CONNECTION === 'mssql')
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(65535)
   DB_PORT?: number;
 
-  @ValidateIf((o) => o.DB_CONNECTION === 'postgres')
+  @ValidateIf((o) => o.DB_CONNECTION === 'mssql')
   @IsString()
   @IsNotEmpty()
   DB_USER?: string;
 
-  @ValidateIf((o) => o.DB_CONNECTION === 'postgres')
+  @ValidateIf((o) => o.DB_CONNECTION === 'mssql')
   @IsString()
   @IsNotEmpty()
   DB_PASS?: string;
 
   @ValidateIf(
-    (o) => o.DB_CONNECTION === 'postgres' && o.NODE_ENV === 'development',
+    (o) => o.DB_CONNECTION === 'mssql' && o.NODE_ENV === 'development',
   )
   @IsString()
   @IsNotEmpty()
   DB_NAME_DEVELOPMENT?: string;
 
-  @ValidateIf((o) => o.DB_CONNECTION === 'postgres' && o.NODE_ENV === 'test')
+  @ValidateIf((o) => o.DB_CONNECTION === 'mssql' && o.NODE_ENV === 'test')
   @IsString()
   @IsNotEmpty()
   DB_NAME_TEST?: string;
 
-  @ValidateIf(
-    (o) => o.DB_CONNECTION === 'postgres' && o.NODE_ENV === 'production',
-  )
+  @ValidateIf((o) => o.DB_CONNECTION === 'mssql' && o.NODE_ENV === 'production')
   @IsString()
   @IsNotEmpty()
   DB_NAME_PRODUCTION?: string;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  DB_ENCRYPT?: 'true' | 'false' = 'true';
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  DB_TRUST_SERVER_CERTIFICATE?: 'true' | 'false' = 'false';
 
   @IsOptional()
   @IsString()
@@ -143,6 +149,16 @@ export function validateEnv(config: Record<string, unknown>) {
   const validatedConfig = plainToInstance(EnvironmentVariables, config, {
     enableImplicitConversion: true,
   });
+
+  if (
+    validatedConfig.NODE_ENV === 'production' &&
+    validatedConfig.DB_CONNECTION === 'sqlite'
+  ) {
+    throw new Error(
+      'Configuration validation failed: DB_CONNECTION cannot be sqlite when NODE_ENV=production',
+    );
+  }
+
   const errors = validateSync(validatedConfig, {
     skipMissingProperties: false,
   });

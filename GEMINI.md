@@ -8,11 +8,11 @@ Read-only Model Context Protocol (MCP) server (Phase 1 pilot) built with NestJS 
 - **Security & Audit**:
   - `AuthVerifierService` (`src/modules/security/auth-verifier.service.ts`) verifies external OIDC/Keycloak bearer JWTs (signature, `iss`, `aud`, `exp`/`nbf`, `<= 15m` lifetime, distinct agent identity).
   - `PolicyService` (`src/modules/security/policy.service.ts`) enforces deny-by-default tool scopes and `allowedSystems` (including when `system_id` is omitted), per-request revocation (`revoked_agents` / `MCP_REVOKED_AGENTS`), and global kill switch (`MCP_BLOCK_ALL_AGENTS`).
-  - `AuditService` (`src/modules/audit/audit.service.ts`) writes to `audit_logs` using `INSERT`-only SQL (no `RETURNING`) and fails closed if audit persistence fails.
-- **Logging**: `LoggerMiddleware` (`src/middleware/loggerMiddleware.ts`) and `winstonLog.ts` log to console and rotating `logs/` files only; request bodies, `Authorization` headers, and SQL bind values are never logged.
-- **Database**: PostgreSQL in production (`db/postgres-setup.sql` with least-privilege `nec_mcp_server` and `nec_mcp_importer` roles); SQLite `:memory:` for local tests only.
+  - `AuditService` (`src/modules/audit/audit.service.ts`) writes to `audit_logs` using `INSERT`-only SQL (no `OUTPUT`/`RETURNING`) and fails closed if audit persistence fails.
+- **Logging**: `LoggerMiddleware` (`src/middleware/loggerMiddleware.ts`) and `winstonLog.ts` log to console and rotating `logs/` files only (no database logging; Sequelize `logging: false`); request bodies and `Authorization` headers are never logged.
+- **Database**: Microsoft SQL Server (`mssql` / `tedious`) in UAT/production (`db/mssql-setup.sql` with least-privilege `nec_mcp_server` and `nec_mcp_importer` users); SQLite for local dev (`npm run db:init`) and `:memory:` tests (refused in `production`).
 - **Evidence & Importer**: Read-only tools (`list_open_defects`, `get_uat_status`, `get_test_results`) in `src/modules/evidence/` and sanitized JSON/CSV import CLI in `src/cli/import-evidence.ts`.
 
 ## Common Commands
 - `npm run build` / `npm run lint` / `npm test` / `npm run test:e2e`
-- `npm run import:evidence -- --type <defects|uat|test_runs> --file <path>`
+- `npm run db:init` / `npm run import:evidence -- --type <defects|uat|test_runs> --file <path> --reviewed-by "<name>"`

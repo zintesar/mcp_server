@@ -7,13 +7,44 @@ Secure, read-only NestJS MCP server covering the NEC Digital wallet app (`NEC-07
 
 ## Stack
 - Node 24, NestJS 12, TypeScript
-- PostgreSQL with Sequelize (`sqlite3` for local tests only)
-- Winston logging (`nest-winston`)
+- `@nestjs/mcp`, `@modelcontextprotocol/server`, `@modelcontextprotocol/client`, `zod`
+- Microsoft SQL Server (`tedious`) for UAT/production; SQLite (`sqlite3`) for local development and tests only (`sqlite` is refused when `NODE_ENV=production`)
+- Winston logging (`nest-winston`, console and rotating `logs/` files only; Sequelize SQL logging disabled)
 - Jest + Supertest
 
 ## Configuration
 Copy `.env.example` to `.env` and populate all required values. Startup fails fast if required variables are missing (`src/config/env.validation.ts`).
-TLS is terminated at the reverse proxy; the application does not load local SSL certificates or hardcoded passphrases.
+- `HOST` and `PORT` control the bind address and port (`127.0.0.1` / `3000` by default).
+- `MCP_ALLOWED_HOSTS` configures allowed `Host` header hostnames (`localhost,127.0.0.1,[::1]` by default).
+- `DB_CONNECTION` accepts `mssql` or `sqlite` (refused in `production`).
+- `DB_ENCRYPT` defaults to `true`; `DB_TRUST_SERVER_CERTIFICATE` defaults to `false` (set `true` only for local testing).
+- TLS is terminated at the reverse proxy; the application does not load local SSL certificates or hardcoded passphrases.
+
+For local SQLite development, initialize tables explicitly:
+```bash
+npm run db:init
+```
+
+## Security & Audit
+- External OIDC/Keycloak bearer JWT verification (`src/modules/security/auth-verifier.service.ts`) validates signature, `iss`, `aud`, `exp`/`nbf`, distinct agent identity, and `<= 15m` token lifetime.
+- Deny-by-default authorization (`src/modules/security/policy.service.ts`) enforces tool scopes, per-agent `allowedSystems` (including when `system_id` is omitted), per-request revocation (`revoked_agents` / `MCP_REVOKED_AGENTS`), and global kill switch (`MCP_BLOCK_ALL_AGENTS`).
+- Every `/mcp` call is audited in `audit_logs` via `INSERT`-only SQL (no `OUTPUT`/`RETURNING`) and fails closed if audit persistence fails. Unverified tokens are recorded as `unverified`.
+
+## Evidence Importer & Known Limitations
+Import human-reviewed JSON or CSV evidence files:
+```bash
+npm run import:evidence -- --type <defects|uat|test_runs> --file <path> --reviewed-by "<reviewer-name>"
+```
+- The importer validates schemas with `zod` and rejects likely PII/secrets (emails, phone numbers, SSNs, passport numbers, card/account numbers, JWTs, PEM keys, credential/PIN/OTP phrases, embedded URL/DB credentials, and known cloud/API key prefixes).
+- Exact evidence ID formats `UAT-YYYYMMDD-NNNN`, `TR-YYYYMMDD-NNN`, and `DEF-YYYYMMDD-NNN` are exempt from numeric pattern matching, while PII/secrets alongside them are still rejected.
+- **Known limitation**: Customer names cannot be detected reliably by pattern matching. A person must review each file before import and pass `--reviewed-by <name>`.
+
+## SQL Server Setup & Permission Tests
+Provision tables and least-privilege users using `db/mssql-setup.sql` (`nec_mcp_server` has `SELECT` on evidence tables and `revoked_agents` and `INSERT`-only on `audit_logs`; passwords are set by a DBA).
+To run the SQL Server permission tests against an empty test database (the database name must contain `test`):
+```bash
+TEST_MSSQL_ADMIN_URL=mssql://<admin_user>:<admin_pass>@127.0.0.1:1433/nec_mcp_test DB_TRUST_SERVER_CERTIFICATE=true npm run test:e2e -- test/mssql-permissions.e2e-spec.ts
+```
 
 ## Scripts
 ```bash
@@ -22,4 +53,5 @@ npm run build
 npm run lint
 npm test
 npm run test:e2e
+npm run db:init
 ```

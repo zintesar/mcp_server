@@ -35,8 +35,8 @@ V# Task List: NEC MCP Server Phase 1 (Read-Only NestJS Pilot)
 
 ## 4. Step 4: Evidence Tools
 - [x] Add Sequelize models `EvidenceDefectModel`, `EvidenceUatCaseModel`, and `EvidenceTestRunModel` in `src/models/` with `source` and `recorded_at` fields
-- [x] Add PostgreSQL role/permission SQL setup granting the server DB account `SELECT`-only on evidence tables and `INSERT`-only on `audit_logs`
-- [x] Build standalone import CLI (`src/cli/import-evidence.ts`) to parse JSON/CSV test records, validate with `zod`, reject likely PII or secrets, and load into DB
+- [x] Add SQL Server role/permission SQL setup (`db/mssql-setup.sql`) granting `nec_mcp_server` `SELECT`-only on evidence tables & `revoked_agents` and `INSERT`-only on `audit_logs`
+- [x] Build standalone import CLI (`src/cli/import-evidence.ts`) to parse JSON/CSV test records, validate with `zod`, reject likely PII or secrets, and load into DB (with `--reviewed-by <name>` human review gate)
 - [x] Implement paginated read-only MCP tools in `src/modules/evidence/`: `list_open_defects(system_id?, severity?)`, `get_uat_status(system_id)`, and `get_test_results(system_id)`
 - [x] Ensure every evidence result includes `source` and `recorded_at`, and missing data returns `not_available` (never an empty list)
-- [x] Verify Step 4: add contract tests for all three tools, importer PII/secret rejection tests, and a DB permission test confirming the server DB account cannot modify evidence
+- [ ] Verify Step 4: add contract tests for all three tools, importer PII/secret rejection tests, and SQL Server permission tests (`test/mssql-permissions.e2e-spec.ts`) confirming `nec_mcp_server` cannot modify evidence *(SQLite contract/importer tests pass; `test/mssql-permissions.e2e-spec.ts` skipped until `TEST_MSSQL_ADMIN_URL` is provided)*

@@ -138,27 +138,26 @@ describe('Evidence Importer', () => {
     },
   );
 
-  it.each([
-    'UAT-20261227-0001',
-    'TR-20261227-001',
-    'DEF-20261227-001',
-  ])('accepts exact evidence ID format %s', async (validId) => {
-    const count = await importEvidenceRecords(
-      'defects',
-      [
-        {
-          system_id: 'NEC-01',
-          severity: 'medium',
-          title: `Reference ${validId} verified`,
-          status: 'open',
-          source: 'sample-qa',
-          recorded_at: '2026-12-20T10:00:00Z',
-        },
-      ],
-      sequelize,
-    );
-    expect(count).toBe(1);
-  });
+  it.each(['UAT-20261227-0001', 'TR-20261227-001', 'DEF-20261227-001'])(
+    'accepts exact evidence ID format %s',
+    async (validId) => {
+      const count = await importEvidenceRecords(
+        'defects',
+        [
+          {
+            system_id: 'NEC-01',
+            severity: 'medium',
+            title: `Reference ${validId} verified`,
+            status: 'open',
+            source: 'sample-qa',
+            recorded_at: '2026-12-20T10:00:00Z',
+          },
+        ],
+        sequelize,
+      );
+      expect(count).toBe(1);
+    },
+  );
 
   it('requires --reviewed-by <name> in CLI args', () => {
     expect(() =>
