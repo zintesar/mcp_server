@@ -116,6 +116,10 @@ class EnvironmentVariables {
   MCP_AGENT_POLICIES?: string;
 
   @IsOptional()
+  @IsString()
+  MCP_ALLOWED_HOSTS?: string;
+
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)

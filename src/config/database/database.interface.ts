@@ -9,7 +9,7 @@ export interface IDatabaseConfigAttributes {
   urlDatabase?: string;
   define?: object;
   pool?: object;
-  logging?: SequelizeLoggingFunction;
+  logging?: boolean;
   dialectOptions?: object;
   timezone?: string;
 }
@@ -18,8 +18,4 @@ export interface IDatabaseConfig {
   development: IDatabaseConfigAttributes;
   test: IDatabaseConfigAttributes;
   production: IDatabaseConfigAttributes;
-}
-
-export interface SequelizeLoggingFunction {
-  (msg: string): void; // Logging function takes a string message and returns void
 }

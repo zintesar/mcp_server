@@ -1,7 +1,8 @@
 import { Injectable, UseGuards } from '@nestjs/common';
-import { Tool } from '@nestjs/mcp';
+import { Tool, type McpContext } from '@nestjs/mcp';
 import * as z from 'zod';
 import { McpSecurityGuard } from '../security/mcp-security.guard';
+import { PolicyService } from '../security/policy.service';
 import { EvidenceService } from './evidence.service';
 
 const systemIdInput = z
@@ -71,7 +72,15 @@ function paginatedOutputSchema<T extends z.ZodTypeAny>(itemSchema: T) {
 @UseGuards(McpSecurityGuard)
 @Injectable()
 export class EvidenceToolsService {
-  constructor(private readonly evidenceService: EvidenceService) {}
+  constructor(
+    private readonly evidenceService: EvidenceService,
+    private readonly policyService: PolicyService,
+  ) {}
+
+  private getAllowedSystems(ctx: McpContext): string[] {
+    const agentId = ctx.authInfo?.clientId || 'anonymous';
+    return this.policyService.getAllowedSystems(agentId);
+  }
 
   @Tool({
     name: 'list_open_defects',
@@ -95,13 +104,19 @@ export class EvidenceToolsService {
       openWorldHint: false,
     },
   })
-  listOpenDefects(input: {
-    system_id?: string;
-    severity?: 'critical' | 'high' | 'medium' | 'low';
-    cursor?: string;
-    limit?: number;
-  }) {
-    return this.evidenceService.listOpenDefects(input);
+  listOpenDefects(
+    input: {
+      system_id?: string;
+      severity?: 'critical' | 'high' | 'medium' | 'low';
+      cursor?: string;
+      limit?: number;
+    },
+    ctx: McpContext,
+  ) {
+    return this.evidenceService.listOpenDefects(
+      input,
+      this.getAllowedSystems(ctx),
+    );
   }
 
   @Tool({
@@ -122,8 +137,14 @@ export class EvidenceToolsService {
       openWorldHint: false,
     },
   })
-  getUatStatus(input: { system_id: string; cursor?: string; limit?: number }) {
-    return this.evidenceService.getUatStatus(input);
+  getUatStatus(
+    input: { system_id: string; cursor?: string; limit?: number },
+    ctx: McpContext,
+  ) {
+    return this.evidenceService.getUatStatus(
+      input,
+      this.getAllowedSystems(ctx),
+    );
   }
 
   @Tool({
@@ -144,11 +165,17 @@ export class EvidenceToolsService {
       openWorldHint: false,
     },
   })
-  getTestResults(input: {
-    system_id: string;
-    cursor?: string;
-    limit?: number;
-  }) {
-    return this.evidenceService.getTestResults(input);
+  getTestResults(
+    input: {
+      system_id: string;
+      cursor?: string;
+      limit?: number;
+    },
+    ctx: McpContext,
+  ) {
+    return this.evidenceService.getTestResults(
+      input,
+      this.getAllowedSystems(ctx),
+    );
   }
 }

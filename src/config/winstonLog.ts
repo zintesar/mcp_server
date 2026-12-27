@@ -1,7 +1,5 @@
 import { createLogger, format, transports, LoggerOptions } from 'winston';
 import DailyRotateFile from 'winston-daily-rotate-file';
-import { SequelizeTransport } from './sequelize-transport';
-import { sequelizeWriteInstance as sequelize } from './sequelize-instance';
 
 const { combine, timestamp, label, printf } = format;
 
@@ -73,13 +71,7 @@ export const winstonLogOptions: LoggerOptions = {
       level: lowestLevel,
       format: combine(format.colorize(), myFormat),
     }),
-    ...(process.env.NODE_ENV === 'test'
-      ? []
-      : [
-          infotransport,
-          errortransport,
-          new SequelizeTransport({ sequelize, level: lowestLevel }),
-        ]),
+    ...(process.env.NODE_ENV === 'test' ? [] : [infotransport, errortransport]),
   ],
 };
 

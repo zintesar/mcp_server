@@ -65,6 +65,11 @@ export class PolicyService {
     this.runtimePolicies.clear();
   }
 
+  getAllowedSystems(agentId: string): string[] {
+    const policy = this.runtimePolicies.get(agentId);
+    return policy ? [...policy.allowedSystems] : [];
+  }
+
   setKillSwitch(blocked: boolean | null): void {
     this.runtimeKillSwitch = blocked;
   }

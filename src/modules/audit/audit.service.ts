@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { QueryTypes } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { DATABASE_CONNECTION } from '../../config/constants';
-import { AuditLogModel } from '../../models/audit-log.model';
 
 export interface AuditRecordInput {
   agentId: string;
@@ -28,13 +28,19 @@ export class AuditService {
       throw new Error('Audit database connection unavailable');
     }
 
-    await AuditLogModel.create({
-      agent_id: input.agentId,
-      tool_name: input.toolName ?? null,
-      system_id: input.systemId ?? null,
-      decision: input.decision,
-      reason: input.reason ?? null,
-      timestamp: input.timestamp ?? new Date(),
-    });
+    await this.sequelize.query(
+      'INSERT INTO audit_logs (agent_id, tool_name, system_id, decision, reason, timestamp) VALUES (:agentId, :toolName, :systemId, :decision, :reason, :timestamp)',
+      {
+        replacements: {
+          agentId: input.agentId,
+          toolName: input.toolName ?? null,
+          systemId: input.systemId ?? null,
+          decision: input.decision,
+          reason: input.reason ?? null,
+          timestamp: input.timestamp ?? new Date(),
+        },
+        type: QueryTypes.INSERT,
+      },
+    );
   }
 }

@@ -1,30 +1,6 @@
-import {
-  IDatabaseConfig,
-  SequelizeLoggingFunction,
-} from './database.interface';
-import { winstonLog } from '../winstonLog';
+import { IDatabaseConfig } from './database.interface';
 
 const isSqlite = () => process.env.DB_CONNECTION === 'sqlite';
-
-const sequelizeLogging: SequelizeLoggingFunction = (
-  sql: string,
-  queryObject?: { bind?: unknown },
-) => {
-  const transactionid =
-    queryObject && (queryObject as Record<string, any>)['replacements']
-      ? (queryObject as Record<string, any>)['replacements'][
-          'transactionid_for_log'
-        ]
-      : null;
-
-  // Never interpolate bind/parameter values into logs
-  winstonLog.log(
-    'info',
-    '%o',
-    { message: JSON.stringify(sql), transactionid_for_log: transactionid },
-    { label: 'Db-Log', transactionid_for_log: transactionid },
-  );
-};
 
 function buildConfig(databaseName?: string) {
   const dialect = isSqlite() ? 'sqlite' : 'postgres';
@@ -49,7 +25,7 @@ function buildConfig(databaseName?: string) {
       acquire: 60000,
       idle: 10000,
     },
-    logging: sequelizeLogging,
+    logging: false,
   };
 
   if (dialect !== 'sqlite' && process.env.DB_TIMEZONE) {

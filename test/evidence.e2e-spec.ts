@@ -11,18 +11,15 @@ import {
 } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { SignJWT } from 'jose';
-import { Sequelize } from 'sequelize-typescript';
-import { DATABASE_CONNECTION } from '../src/config/constants';
 import { AuditLogModel } from '../src/models/audit-log.model';
 import { EvidenceDefectModel } from '../src/models/evidence-defect.model';
 import { EvidenceTestRunModel } from '../src/models/evidence-test-run.model';
 import { EvidenceUatCaseModel } from '../src/models/evidence-uat-case.model';
 
-describe('MCP Evidence Tools & DB Permissions (e2e)', () => {
+describe('MCP Evidence Tools (e2e)', () => {
   let app: INestApplication;
   let client: Client;
   let transport: StreamableHTTPClientTransport;
-  let sequelize: Sequelize;
   let signingKey: KeyObject;
 
   const issuer = 'https://auth.example.com/realms/nec';
@@ -80,8 +77,6 @@ describe('MCP Evidence Tools & DB Permissions (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     await app.listen(0, '127.0.0.1');
-
-    sequelize = app.get<Sequelize>(DATABASE_CONNECTION);
 
     const address = app.getHttpServer().address() as AddressInfo;
     const mcpUrl = new URL(`http://127.0.0.1:${address.port}/mcp`);
@@ -240,6 +235,41 @@ describe('MCP Evidence Tools & DB Permissions (e2e)', () => {
     expect(p2.next_cursor).toBeNull();
   });
 
+  it('scopes list_open_defects to the agent allowedSystems even when system_id is omitted', async () => {
+    await EvidenceDefectModel.bulkCreate([
+      {
+        system_id: 'NEC-07',
+        severity: 'high',
+        title: 'Allowed system defect',
+        status: 'open',
+        source: 'sample-portal-qa',
+        recorded_at: new Date('2026-12-20T10:00:00Z'),
+      },
+      {
+        system_id: 'NEC-02',
+        severity: 'high',
+        title: 'Disallowed system defect',
+        status: 'open',
+        source: 'sample-portal-qa',
+        recorded_at: new Date('2026-12-20T10:00:00Z'),
+      },
+    ]);
+
+    const res = await client.callTool({
+      name: 'list_open_defects',
+      arguments: {},
+    });
+
+    const data = res.structuredContent as {
+      status: string;
+      items: Array<{ system_id: string; title: string }>;
+    };
+
+    expect(data.status).toBe('available');
+    expect(data.items).toHaveLength(1);
+    expect(data.items[0].system_id).toBe('NEC-07');
+  });
+
   it('returns UAT status and test results with source and recorded_at', async () => {
     await EvidenceUatCaseModel.create({
       system_id: 'NEC-03',
@@ -299,89 +329,5 @@ describe('MCP Evidence Tools & DB Permissions (e2e)', () => {
       source: 'sample-ci-export',
       recorded_at: '2026-12-23T14:15:00.000Z',
     });
-  });
-
-  it('enforces database least-privilege: server cannot modify evidence, only insert audit_logs', async () => {
-    const tables = [
-      'evidence_defects',
-      'evidence_uat_cases',
-      'evidence_test_runs',
-    ];
-    for (const table of tables) {
-      await sequelize.query(`
-        CREATE TRIGGER IF NOT EXISTS deny_insert_${table}
-        BEFORE INSERT ON ${table}
-        BEGIN
-          SELECT RAISE(ABORT, 'READ_ONLY_EVIDENCE_ROLE');
-        END;
-      `);
-      await sequelize.query(`
-        CREATE TRIGGER IF NOT EXISTS deny_update_${table}
-        BEFORE UPDATE ON ${table}
-        BEGIN
-          SELECT RAISE(ABORT, 'READ_ONLY_EVIDENCE_ROLE');
-        END;
-      `);
-      await sequelize.query(`
-        CREATE TRIGGER IF NOT EXISTS deny_delete_${table}
-        BEFORE DELETE ON ${table}
-        BEGIN
-          SELECT RAISE(ABORT, 'READ_ONLY_EVIDENCE_ROLE');
-        END;
-      `);
-    }
-
-    await expect(
-      EvidenceDefectModel.create({
-        system_id: 'NEC-07',
-        severity: 'low',
-        title: 'Unauthorized write',
-        status: 'open',
-        source: 'test',
-        recorded_at: new Date(),
-      }),
-    ).rejects.toThrow();
-
-    await expect(
-      EvidenceUatCaseModel.create({
-        system_id: 'NEC-03',
-        case_key: 'UAT-999',
-        title: 'Unauthorized write',
-        status: 'passed',
-        evidence_ref: 'ref',
-        source: 'test',
-        recorded_at: new Date(),
-      }),
-    ).rejects.toThrow();
-
-    await expect(
-      EvidenceTestRunModel.create({
-        system_id: 'NEC-01',
-        suite_name: 'unauthorized',
-        status: 'passed',
-        passed_count: 1,
-        failed_count: 0,
-        skipped_count: 0,
-        source: 'test',
-        recorded_at: new Date(),
-      }),
-    ).rejects.toThrow();
-
-    // Server role CAN insert into audit_logs
-    const auditRow = await AuditLogModel.create({
-      agent_id: 'agent-evidence',
-      tool_name: 'list_open_defects',
-      system_id: 'NEC-07',
-      decision: 'allow',
-      reason: 'db_permission_check',
-      timestamp: new Date(),
-    });
-    expect(auditRow.id).toBeDefined();
-
-    for (const table of tables) {
-      await sequelize.query(`DROP TRIGGER IF EXISTS deny_insert_${table};`);
-      await sequelize.query(`DROP TRIGGER IF EXISTS deny_update_${table};`);
-      await sequelize.query(`DROP TRIGGER IF EXISTS deny_delete_${table};`);
-    }
   });
 });

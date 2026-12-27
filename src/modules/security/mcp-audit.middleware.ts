@@ -1,12 +1,24 @@
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Response } from 'express';
-import { decodeJwt } from 'jose';
 import { AuditService } from '../audit/audit.service';
+import { AuthVerifierService } from './auth-verifier.service';
 import { MCP_AUDITED_SYMBOL, type McpRequestWithAudit } from './security.types';
+
+const KNOWN_MCP_METHODS = new Set([
+  'initialize',
+  'notifications/initialized',
+  'server/discover',
+  'tools/list',
+  'tools/call',
+  'ping',
+]);
 
 @Injectable()
 export class McpAuditMiddleware implements NestMiddleware {
-  constructor(private readonly auditService: AuditService) {}
+  constructor(
+    private readonly auditService: AuditService,
+    private readonly authVerifierService: AuthVerifierService,
+  ) {}
 
   use(req: McpRequestWithAudit, res: Response, next: NextFunction): void {
     const originalEnd = res.end.bind(res);
@@ -18,10 +30,27 @@ export class McpAuditMiddleware implements NestMiddleware {
       }
       handled = true;
 
-      const isAllowed = res.statusCode < 400;
-      const { toolName, systemId } = this.extractRpcTarget(req.body);
-      const agentId = this.extractBestEffortAgentId(req.headers.authorization);
-      const reason = this.resolveReason(res.statusCode);
+      const { method, toolName, systemId } = this.extractRpcTarget(req.body);
+      const agentId = this.resolveVerifiedOrAnonymousAgentId(
+        req.headers.authorization,
+      );
+      const bodyText = this.extractBodyText(args[0]);
+      const hasRpcError = this.responseHasRpcError(bodyText);
+      const isKnownMethod = method !== null && KNOWN_MCP_METHODS.has(method);
+      const isToolCallBypassedGuard = method === 'tools/call';
+
+      const isAllowed =
+        res.statusCode < 400 &&
+        !hasRpcError &&
+        isKnownMethod &&
+        !isToolCallBypassedGuard;
+
+      const reason = this.resolveReason(
+        res.statusCode,
+        hasRpcError,
+        isKnownMethod,
+        isToolCallBypassedGuard,
+      );
 
       void this.auditService
         .record({
@@ -35,7 +64,6 @@ export class McpAuditMiddleware implements NestMiddleware {
           originalEnd(...args);
         })
         .catch(() => {
-          // Fail-closed: if audit fails on an otherwise allowed request, return no data.
           if (isAllowed && !res.headersSent) {
             res.statusCode = 500;
             res.setHeader('content-type', 'application/json');
@@ -60,12 +88,55 @@ export class McpAuditMiddleware implements NestMiddleware {
     next();
   }
 
+  private extractBodyText(chunk: unknown): string {
+    if (typeof chunk === 'string') {
+      return chunk;
+    }
+    if (Buffer.isBuffer(chunk)) {
+      return chunk.toString('utf8');
+    }
+    return '';
+  }
+
+  private responseHasRpcError(bodyText: string): boolean {
+    if (!bodyText) {
+      return false;
+    }
+    const trimmed = bodyText.trim();
+    const candidates = trimmed.startsWith('data:')
+      ? trimmed
+          .split('\n')
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice('data:'.length).trim())
+      : [trimmed];
+
+    for (const candidate of candidates) {
+      if (!candidate.startsWith('{')) {
+        continue;
+      }
+      try {
+        const parsed = JSON.parse(candidate) as Record<string, unknown>;
+        if (parsed.error !== undefined) {
+          return true;
+        }
+        const result = parsed.result as Record<string, unknown> | undefined;
+        if (result && result.isError === true) {
+          return true;
+        }
+      } catch {
+        // Non-JSON payload
+      }
+    }
+    return false;
+  }
+
   private extractRpcTarget(body: unknown): {
+    method: string | null;
     toolName: string | null;
     systemId: string | null;
   } {
     if (typeof body !== 'object' || body === null) {
-      return { toolName: null, systemId: null };
+      return { method: null, toolName: null, systemId: null };
     }
     const rpc = body as Record<string, unknown>;
     const method = typeof rpc.method === 'string' ? rpc.method : null;
@@ -84,13 +155,13 @@ export class McpAuditMiddleware implements NestMiddleware {
         toolArgs && typeof toolArgs.system_id === 'string'
           ? toolArgs.system_id
           : null;
-      return { toolName, systemId };
+      return { method, toolName, systemId };
     }
 
-    return { toolName: method, systemId: null };
+    return { method, toolName: method, systemId: null };
   }
 
-  private extractBestEffortAgentId(
+  private resolveVerifiedOrAnonymousAgentId(
     authHeader: string | string[] | undefined,
   ): string {
     const header = Array.isArray(authHeader) ? authHeader[0] : authHeader;
@@ -101,21 +172,15 @@ export class McpAuditMiddleware implements NestMiddleware {
     if (!token) {
       return 'anonymous';
     }
-    try {
-      const claims = decodeJwt(token);
-      const candidates = [claims.azp, claims['client_id'], claims.sub];
-      for (const candidate of candidates) {
-        if (typeof candidate === 'string' && candidate.trim().length > 0) {
-          return candidate.trim();
-        }
-      }
-    } catch {
-      // Malformed JWT
-    }
-    return 'anonymous';
+    return this.authVerifierService.getVerifiedAgentId(token) ?? 'unverified';
   }
 
-  private resolveReason(statusCode: number): string {
+  private resolveReason(
+    statusCode: number,
+    hasRpcError: boolean,
+    isKnownMethod: boolean,
+    isToolCallBypassedGuard: boolean,
+  ): string {
     if (statusCode === 401) {
       return 'authentication_failed';
     }
@@ -125,9 +190,18 @@ export class McpAuditMiddleware implements NestMiddleware {
     if (statusCode === 429) {
       return 'rate_limit_exceeded';
     }
-    if (statusCode < 400) {
-      return 'authorized';
+    if (statusCode >= 400) {
+      return `http_error_${statusCode}`;
     }
-    return `http_error_${statusCode}`;
+    if (isToolCallBypassedGuard) {
+      return 'tool_call_rejected';
+    }
+    if (hasRpcError) {
+      return 'jsonrpc_error';
+    }
+    if (!isKnownMethod) {
+      return 'unknown_mcp_method';
+    }
+    return 'authorized';
   }
 }

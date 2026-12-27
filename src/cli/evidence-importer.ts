@@ -18,22 +18,78 @@ const SENSITIVE_PATTERNS: ReadonlyArray<{ label: string; regex: RegExp }> = [
     regex: /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}/,
   },
   {
+    label: 'international phone number',
+    regex: /\+\d{10,15}\b/,
+  },
+  {
+    label: 'national ID or SSN',
+    regex: /\b\d{3}-\d{2}-\d{4}\b/,
+  },
+  {
     label: 'JWT token',
     regex: /eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/,
   },
   {
-    label: 'private key',
-    regex: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/,
+    label: 'PEM block or private key',
+    regex: /-----BEGIN [A-Z0-9 ]+-----/,
   },
   {
-    label: 'credential or secret assignment',
+    label: 'URL or connection string with embedded credentials',
+    regex: /\b[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s@]+@/i,
+  },
+  {
+    label: 'AWS access key ID',
+    regex: /\b(?:AKIA|ASIA|AROA|AIDA)[0-9A-Z]{16}\b/,
+  },
+  {
+    label: 'Google API key',
+    regex: /\bAIza[0-9A-Za-z_-]{35}\b/,
+  },
+  {
+    label: 'GitHub token',
+    regex: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}\b/,
+  },
+  {
+    label: 'Slack token',
+    regex: /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/,
+  },
+  {
+    label: 'Stripe key',
+    regex: /\b(?:sk|pk|rk)_(?:live|test)_[0-9a-zA-Z]{16,}\b/,
+  },
+  {
+    label: 'authorization or cookie header',
+    regex: /\b(?:authorization|cookie|set-cookie|x-api-key)\s*:\s*\S+/i,
+  },
+  {
+    label: 'credential, PIN, OTP, or secret assignment',
     regex:
-      /(?:password|passwd|secret|api_?key|access_?token|bearer)\s*[:=]\s*\S+/i,
+      /\b(?:password|passwd|secret|api_?key|access_?token|bearer|pin|otp)\s*(?:[:=]|\bis\b)\s*\S+/i,
+  },
+  {
+    label: 'passport number',
+    regex: /\bpassport\s*(?:no\.?|number|#|:|\bis\b)?\s*[A-Z0-9]{6,12}\b/i,
   },
   {
     label: 'card or long account number',
     regex: /\b(?:\d[ -]*?){13,19}\b/,
   },
+];
+
+/**
+ * Known limitations of pattern-based PII/secret detection:
+ * - Arbitrary human names without email/phone/ID structure (e.g. "John Doe reported a bug")
+ * - Unlabeled free-text secrets or passphrases without a key/prefix
+ * - Proprietary or novel token formats not matching known prefixes or JWT/PEM structure
+ * - Obfuscated, encoded, hashed, or split secrets across multiple fields/rows
+ * - Sensitive data stored externally behind an evidence_ref URL or ticket link
+ */
+export const IMPORT_FILTER_LIMITATIONS: readonly string[] = [
+  'Arbitrary human names without email, phone, or structured ID',
+  'Unlabeled free-text secrets or passphrases without a key/prefix',
+  'Proprietary or novel token formats not matching known prefixes or JWT/PEM structure',
+  'Obfuscated, encoded, hashed, or split secrets across multiple fields or rows',
+  'Sensitive data stored externally behind an evidence_ref URL or ticket reference',
 ];
 
 const systemIdSchema = z
@@ -81,13 +137,56 @@ const testRunRecordSchema = z.object({
   recorded_at: isoDateSchema,
 });
 
+const EXEMPT_EVIDENCE_ID_REGEX =
+  /\b(?:UAT-\d{8}-\d{4}|(?:TR|DEF)-\d{8}-\d{3})\b/g;
+
 export function detectSensitiveData(value: string): string | null {
+  const sanitizedForExemptIds = value.replace(EXEMPT_EVIDENCE_ID_REGEX, ' ');
   for (const pattern of SENSITIVE_PATTERNS) {
-    if (pattern.regex.test(value)) {
+    if (pattern.regex.test(sanitizedForExemptIds)) {
       return pattern.label;
     }
   }
   return null;
+}
+
+export function parseImportCliArgs(argv: string[]): {
+  type: EvidenceType;
+  file: string;
+  reviewedBy: string;
+} {
+  let type: string | undefined;
+  let file: string | undefined;
+  let reviewedBy: string | undefined;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--type' && argv[i + 1]) {
+      type = argv[i + 1];
+      i += 1;
+    } else if (argv[i] === '--file' && argv[i + 1]) {
+      file = argv[i + 1];
+      i += 1;
+    } else if (argv[i] === '--reviewed-by' && argv[i + 1]) {
+      reviewedBy = argv[i + 1].trim();
+      i += 1;
+    }
+  }
+
+  if (type !== 'defects' && type !== 'uat' && type !== 'test_runs') {
+    throw new Error(
+      'Usage: --type <defects|uat|test_runs> --file <path> --reviewed-by <name>',
+    );
+  }
+  if (!file) {
+    throw new Error('Missing --file <path>');
+  }
+  if (!reviewedBy) {
+    throw new Error(
+      'Missing --reviewed-by <name> (a person must review each file before import)',
+    );
+  }
+
+  return { type, file, reviewedBy };
 }
 
 export function assertNoSensitiveData(

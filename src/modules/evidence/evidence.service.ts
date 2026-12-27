@@ -96,23 +96,33 @@ export class EvidenceService {
     };
   }
 
-  async listOpenDefects(params: {
-    system_id?: string;
-    severity?: string;
-    cursor?: string;
-    limit?: number;
-  }): Promise<
+  async listOpenDefects(
+    params: {
+      system_id?: string;
+      severity?: string;
+      cursor?: string;
+      limit?: number;
+    },
+    allowedSystems: readonly string[],
+  ): Promise<
     PaginatedEvidenceResult<OpenDefectItem> | EvidenceNotAvailableResult
   > {
+    if (allowedSystems.length === 0) {
+      return { status: 'not_available', message: 'not_available' };
+    }
+    if (params.system_id && !allowedSystems.includes(params.system_id)) {
+      return { status: 'not_available', message: 'not_available' };
+    }
+
     const limit = this.normalizeLimit(params.limit);
     const cursorId = this.parseCursor(params.cursor);
 
     const where: Record<string, unknown> = {
       status: { [Op.notIn]: ['resolved', 'closed'] },
+      system_id: params.system_id
+        ? params.system_id
+        : { [Op.in]: [...allowedSystems] },
     };
-    if (params.system_id) {
-      where.system_id = params.system_id;
-    }
     if (params.severity) {
       where.severity = params.severity;
     }
@@ -144,13 +154,20 @@ export class EvidenceService {
     return this.buildPagination(mapped, limit);
   }
 
-  async getUatStatus(params: {
-    system_id: string;
-    cursor?: string;
-    limit?: number;
-  }): Promise<
+  async getUatStatus(
+    params: {
+      system_id: string;
+      cursor?: string;
+      limit?: number;
+    },
+    allowedSystems: readonly string[],
+  ): Promise<
     PaginatedEvidenceResult<UatCaseItem> | EvidenceNotAvailableResult
   > {
+    if (!allowedSystems.includes(params.system_id)) {
+      return { status: 'not_available', message: 'not_available' };
+    }
+
     const limit = this.normalizeLimit(params.limit);
     const cursorId = this.parseCursor(params.cursor);
 
@@ -185,13 +202,20 @@ export class EvidenceService {
     return this.buildPagination(mapped, limit);
   }
 
-  async getTestResults(params: {
-    system_id: string;
-    cursor?: string;
-    limit?: number;
-  }): Promise<
+  async getTestResults(
+    params: {
+      system_id: string;
+      cursor?: string;
+      limit?: number;
+    },
+    allowedSystems: readonly string[],
+  ): Promise<
     PaginatedEvidenceResult<TestRunItem> | EvidenceNotAvailableResult
   > {
+    if (!allowedSystems.includes(params.system_id)) {
+      return { status: 'not_available', message: 'not_available' };
+    }
+
     const limit = this.normalizeLimit(params.limit);
     const cursorId = this.parseCursor(params.cursor);
 

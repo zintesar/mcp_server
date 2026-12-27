@@ -6,6 +6,7 @@ import {
   importEvidenceFromFile,
   importEvidenceRecords,
   parseCsv,
+  parseImportCliArgs,
 } from './evidence-importer';
 import { EvidenceDefectModel } from '../models/evidence-defect.model';
 import { EvidenceTestRunModel } from '../models/evidence-test-run.model';
@@ -100,6 +101,18 @@ describe('Evidence Importer', () => {
     ['private key', '-----BEGIN RSA PRIVATE KEY-----'],
     ['secret assignment', 'password=SuperSecretValue123'],
     ['card/account number', '4111 1111 1111 1111'],
+    ['URL with credentials', 'https://admin:s3cr3t@portal.example.com'],
+    ['DB connection string', 'postgres://user:pass@db.internal:5432/nec'],
+    ['AWS access key', 'AKIAIOSFODNN7EXAMPLE'],
+    ['GitHub token', 'ghp_1234567890abcdefghijklmnopqrstuvwxyz'],
+    ['Authorization header', 'Authorization: Basic dXNlcjpwYXNz'],
+    ['international phone', '+8801712345678'],
+    ['SSN', '123-45-6789'],
+    ['password phrase', 'password is Hunter2!'],
+    ['PIN phrase', 'PIN is 4829'],
+    ['OTP phrase', 'OTP: 918273'],
+    ['passport number', 'Passport BR0123456'],
+    ['phone next to exempt ID', 'UAT-20261227-0001 call 555-234-5678'],
   ])(
     'rejects records containing likely %s PII/secret',
     async (_label, text) => {
@@ -124,4 +137,47 @@ describe('Evidence Importer', () => {
       expect(count).toBe(0);
     },
   );
+
+  it.each([
+    'UAT-20261227-0001',
+    'TR-20261227-001',
+    'DEF-20261227-001',
+  ])('accepts exact evidence ID format %s', async (validId) => {
+    const count = await importEvidenceRecords(
+      'defects',
+      [
+        {
+          system_id: 'NEC-01',
+          severity: 'medium',
+          title: `Reference ${validId} verified`,
+          status: 'open',
+          source: 'sample-qa',
+          recorded_at: '2026-12-20T10:00:00Z',
+        },
+      ],
+      sequelize,
+    );
+    expect(count).toBe(1);
+  });
+
+  it('requires --reviewed-by <name> in CLI args', () => {
+    expect(() =>
+      parseImportCliArgs(['--type', 'defects', '--file', 'data.json']),
+    ).toThrow('--reviewed-by');
+
+    expect(
+      parseImportCliArgs([
+        '--type',
+        'defects',
+        '--file',
+        'data.json',
+        '--reviewed-by',
+        'QA Reviewer',
+      ]),
+    ).toEqual({
+      type: 'defects',
+      file: 'data.json',
+      reviewedBy: 'QA Reviewer',
+    });
+  });
 });

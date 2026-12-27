@@ -158,7 +158,7 @@ describe('MCP Security & Audit (e2e)', () => {
 
     const logs = await AuditLogModel.findAll();
     expect(logs).toHaveLength(1);
-    expect(logs[0].agent_id).toBe('agent-allowed');
+    expect(logs[0].agent_id).toBe('unverified');
     expect(logs[0].decision).toBe('deny');
   });
 
@@ -174,7 +174,7 @@ describe('MCP Security & Audit (e2e)', () => {
 
     const logs = await AuditLogModel.findAll();
     expect(logs).toHaveLength(1);
-    expect(logs[0].agent_id).toBe('agent-allowed');
+    expect(logs[0].agent_id).toBe('unverified');
     expect(logs[0].decision).toBe('deny');
   });
 
@@ -189,7 +189,7 @@ describe('MCP Security & Audit (e2e)', () => {
 
     const logs = await AuditLogModel.findAll();
     expect(logs).toHaveLength(1);
-    expect(logs[0].agent_id).toBe('agent-allowed');
+    expect(logs[0].agent_id).toBe('unverified');
     expect(logs[0].decision).toBe('deny');
   });
 
@@ -310,5 +310,112 @@ describe('MCP Security & Audit (e2e)', () => {
     expect(logs[0].tool_name).toBe('list_systems');
     expect(logs[0].decision).toBe('allow');
     expect(logs[0].timestamp).toBeInstanceOf(Date);
+  });
+
+  it('does not record an unverified token agent name as fact', async () => {
+    const forgedToken = await signToken({
+      agentId: 'forged-admin-agent',
+      scope: 'mcp:read',
+      aud: 'https://wrong-audience.example.com/mcp',
+    });
+    const res = await postMcp(callListSystemsBody, forgedToken);
+    expect(res.status).toBe(401);
+
+    const logs = await AuditLogModel.findAll();
+    expect(logs).toHaveLength(1);
+    expect(logs[0].agent_id).toBe('unverified');
+    expect(logs[0].agent_id).not.toBe('forged-admin-agent');
+    expect(logs[0].decision).toBe('deny');
+  });
+
+  it('never audits a failed or unknown MCP method call as allow', async () => {
+    const token = await signToken({
+      agentId: 'agent-allowed',
+      scope: 'mcp:read',
+    });
+    await postMcp(
+      {
+        jsonrpc: '2.0',
+        id: 99,
+        method: 'unknown/nonexistent_method',
+        params: {},
+      },
+      token,
+    );
+
+    const logs = await AuditLogModel.findAll();
+    expect(logs).toHaveLength(1);
+    expect(logs[0].decision).toBe('deny');
+  });
+
+  it('audits server/discover with a valid token as allow / authorized', async () => {
+    const token = await signToken({
+      agentId: 'agent-allowed',
+      scope: 'mcp:read',
+    });
+    const res = await postMcp(
+      {
+        jsonrpc: '2.0',
+        id: 100,
+        method: 'server/discover',
+        params: {},
+      },
+      token,
+    );
+    expect(res.status).toBe(200);
+
+    const logs = await AuditLogModel.findAll();
+    expect(logs).toHaveLength(1);
+    expect(logs[0].agent_id).toBe('agent-allowed');
+    expect(logs[0].decision).toBe('allow');
+    expect(logs[0].reason).toBe('authorized');
+  });
+
+  it('audits unknown tool calls as deny / tool_call_rejected', async () => {
+    const token = await signToken({
+      agentId: 'agent-allowed',
+      scope: 'mcp:read',
+    });
+    await postMcp(
+      {
+        jsonrpc: '2.0',
+        id: 101,
+        method: 'tools/call',
+        params: {
+          name: 'nonexistent_tool',
+          arguments: {},
+        },
+      },
+      token,
+    );
+
+    const logs = await AuditLogModel.findAll();
+    expect(logs).toHaveLength(1);
+    expect(logs[0].decision).toBe('deny');
+    expect(logs[0].reason).toBe('tool_call_rejected');
+  });
+
+  it('audits invalid tool arguments as deny / tool_call_rejected', async () => {
+    const token = await signToken({
+      agentId: 'agent-allowed',
+      scope: 'mcp:read',
+    });
+    await postMcp(
+      {
+        jsonrpc: '2.0',
+        id: 102,
+        method: 'tools/call',
+        params: {
+          name: 'list_systems',
+          arguments: 'not-an-object',
+        },
+      },
+      token,
+    );
+
+    const logs = await AuditLogModel.findAll();
+    expect(logs).toHaveLength(1);
+    expect(logs[0].decision).toBe('deny');
+    expect(logs[0].reason).toBe('tool_call_rejected');
   });
 });

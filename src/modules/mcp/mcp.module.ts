@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { McpModule } from '@nestjs/mcp';
 import { AuthVerifierService } from '../security/auth-verifier.service';
 import { SecurityModule } from '../security/security.module';
+import { parseAllowedHosts } from './mcp.config';
 import { McpToolsService } from './mcp-tools.service';
 
 @Module({
@@ -23,7 +24,9 @@ import { McpToolsService } from './mcp-tools.service';
         http: {
           legacy: 'stateless',
           responseMode: 'auto',
-          allowedHosts: ['localhost', '127.0.0.1', '[::1]'],
+          allowedHosts: parseAllowedHosts(
+            configService.get<string>('MCP_ALLOWED_HOSTS'),
+          ),
         },
         auth: {
           verifier: authVerifier,

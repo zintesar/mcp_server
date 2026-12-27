@@ -20,8 +20,24 @@ export class AuthVerifierService implements McpTokenVerifier {
   private keyResolver: KeyResolver | null = null;
   private cachedPublicKeyPem: string | null = null;
   private cachedJwksUri: string | null = null;
+  private readonly verifiedTokenAgents = new Map<
+    string,
+    { agentId: string; expiresAt: number }
+  >();
 
   constructor(private readonly configService: ConfigService) {}
+
+  getVerifiedAgentId(token: string): string | null {
+    const entry = this.verifiedTokenAgents.get(token);
+    if (!entry) {
+      return null;
+    }
+    if (Date.now() / 1000 >= entry.expiresAt) {
+      this.verifiedTokenAgents.delete(token);
+      return null;
+    }
+    return entry.agentId;
+  }
 
   async verifyAccessToken(token: string): Promise<AuthInfo> {
     if (!token || typeof token !== 'string') {
@@ -84,6 +100,14 @@ export class AuthVerifierService implements McpTokenVerifier {
     }
 
     const scopes = this.extractScopes(payload);
+
+    if (this.verifiedTokenAgents.size > 1000) {
+      this.verifiedTokenAgents.clear();
+    }
+    this.verifiedTokenAgents.set(token, {
+      agentId,
+      expiresAt: payload.exp,
+    });
 
     return {
       token,
