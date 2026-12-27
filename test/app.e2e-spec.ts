@@ -1,18 +1,31 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
-import { AppModule } from './../src/app.module';
+import request from 'supertest';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication;
 
   beforeEach(async () => {
+    process.env.NODE_ENV = 'test';
+    process.env.PORT = '3000';
+    process.env.HOST = '127.0.0.1';
+    process.env.CORS_ALLOWED_ORIGINS = 'http://localhost:3000';
+    process.env.DB_CONNECTION = 'sqlite';
+    process.env.DB_STORAGE = ':memory:';
+
+    const { AppModule } = await import('../src/app.module');
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
     app = moduleFixture.createNestApplication();
     await app.init();
+  });
+
+  afterEach(async () => {
+    if (app) {
+      await app.close();
+    }
   });
 
   it('/ (GET)', () => {

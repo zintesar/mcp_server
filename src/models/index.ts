@@ -1,2 +1,1 @@
-export *  from './user.model'
-export * from './logs.model'
+export * from './logs.model';

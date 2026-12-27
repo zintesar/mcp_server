@@ -6,7 +6,8 @@
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "allowSyntheticDefaultImports": true,
-    "target": "es2017",
+    "allowJs": true,
+    "target": "ES2022",
     "sourceMap": true,
     "outDir": "./dist",
     "rootDir": "./src",
@@ -14,16 +15,14 @@
     "incremental": false,
     "ignoreDeprecations": "6.0",
     "strict": false,
+    "strictNullChecks": true,
     "noImplicitAny": false,
-    "strictNullChecks": false,
     "strictPropertyInitialization": false,
-    "useUnknownInCatchVariables": false,
+    "useUnknownInCatchVariables": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
+    "types": ["node", "jest"],
     "paths": {
-      "@helpers/*": [
-        "./src/helpers/*"
-      ],
       "@config/*": [
         "./src/config/*"
       ],
@@ -38,5 +37,6 @@
         "./src/models/*"
       ]
     }
-  }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
 }

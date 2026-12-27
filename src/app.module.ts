@@ -1,41 +1,30 @@
 import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { DatabaseModule } from './config/database/database.module'
-import { LoggerMiddleware, NoSniffMiddleware, XPoweredByMiddleware } from './middleware'
-
-import { interceptorProviders } from './helpers/interceptor'
-
-import { EmailSendModule } from './modules/email-send/email-send.module';
-import { KafkaModule } from './config/kafka/kafka.module'
-import { AuthModule } from './modules/auth/auth.module';
-import { ApifetchModule } from './modules/apifetch/apifetch.module';
-import { UserModule } from './modules/user/user.module'
-import { RedisModule } from './config/redis/redis.module'
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { DatabaseModule } from './config/database/database.module';
+import { validateEnv } from './config/env.validation';
+import {
+  LoggerMiddleware,
+  NoSniffMiddleware,
+  XPoweredByMiddleware,
+} from './middleware';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+    }),
     DatabaseModule,
-    RedisModule,
-    KafkaModule,
-    EmailSendModule,
-    AuthModule,
-    ApifetchModule,
-    UserModule,
   ],
-  controllers: [
-
-  ],
-  providers: [
-
-    ...interceptorProviders
-  ],
+  controllers: [AppController],
+  providers: [AppService],
 })
-
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
     consumer
-      .apply(LoggerMiddleware)
+      .apply(LoggerMiddleware, NoSniffMiddleware, XPoweredByMiddleware)
       .forRoutes('*');
   }
 }
