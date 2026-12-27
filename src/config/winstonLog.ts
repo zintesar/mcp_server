@@ -1,4 +1,4 @@
-import { createLogger, format, transports } from 'winston';
+import { createLogger, format, transports, LoggerOptions } from 'winston';
 import DailyRotateFile from 'winston-daily-rotate-file';
 import { SequelizeTransport } from './sequelize-transport';
 import { sequelizeWriteInstance as sequelize } from './sequelize-instance';
@@ -59,7 +59,7 @@ const myConfig = {
 const myConfiglevelsKeyArray = Object.keys(myConfig.levels);
 const lowestLevel = myConfiglevelsKeyArray[myConfiglevelsKeyArray.length - 1];
 
-export const winstonLogOptions = {
+export const winstonLogOptions: LoggerOptions = {
   levels: myConfig.levels,
   format: combine(
     label({ label: 'app' }),

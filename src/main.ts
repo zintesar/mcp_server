@@ -25,14 +25,20 @@ async function bootstrap() {
       }
     },
     methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Mcp-Session-Id'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Mcp-Session-Id',
+      'MCP-Protocol-Version',
+    ],
     credentials: false,
   });
 
   app.useGlobalPipes(new ValidateInputPipe());
 
   const port = Number(process.env.PORT) || 3000;
-  const host = process.env.HOST || '127.0.0.1';
+  // Step 2: bind to localhost only until Step 3 security is approved.
+  const host = '127.0.0.1';
 
   await app.listen(port, host, () => HttpPortLog(port));
 }

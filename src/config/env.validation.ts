@@ -82,6 +82,57 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   SERVICE_NAME?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  MCP_RESOURCE_URI: string;
+
+  @IsString()
+  @IsNotEmpty()
+  OIDC_ISSUER: string;
+
+  @IsOptional()
+  @IsString()
+  OIDC_AUDIENCE?: string;
+
+  @IsOptional()
+  @IsString()
+  OIDC_JWKS_URI?: string;
+
+  @IsOptional()
+  @IsString()
+  OIDC_PUBLIC_KEY_PEM?: string;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  MCP_BLOCK_ALL_AGENTS?: 'true' | 'false';
+
+  @IsOptional()
+  @IsString()
+  MCP_REVOKED_AGENTS?: string;
+
+  @IsOptional()
+  @IsString()
+  MCP_AGENT_POLICIES?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  MCP_RATE_LIMIT_MAX?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1000)
+  MCP_RATE_LIMIT_WINDOW_MS?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(900)
+  MCP_MAX_TOKEN_TTL_SECONDS?: number;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

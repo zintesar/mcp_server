@@ -12,6 +12,8 @@ describe('AppController (e2e)', () => {
     process.env.CORS_ALLOWED_ORIGINS = 'http://localhost:3000';
     process.env.DB_CONNECTION = 'sqlite';
     process.env.DB_STORAGE = ':memory:';
+    process.env.MCP_RESOURCE_URI = 'http://127.0.0.1:3000/mcp';
+    process.env.OIDC_ISSUER = 'https://auth.example.com/realms/nec';
 
     const { AppModule } = await import('../src/app.module');
     const moduleFixture: TestingModule = await Test.createTestingModule({

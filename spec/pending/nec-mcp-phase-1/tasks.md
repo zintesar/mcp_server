@@ -1,4 +1,4 @@
-# Task List: NEC MCP Server Phase 1 (Read-Only NestJS Pilot)
+V# Task List: NEC MCP Server Phase 1 (Read-Only NestJS Pilot)
 
 > [!IMPORTANT]
 > Stop after each step, report what was and wasn't verified, and wait for approval before starting the next step.
@@ -19,24 +19,24 @@
 - [x] Verify Step 1: run `npm ci`, `npm run build`, `npm run lint`, `npm test`, secret scan, and `npm audit` (fix or document findings)
 
 ## 2. Step 2: MCP Endpoint
-- [ ] Check current documentation for `@nestjs/mcp`, `@modelcontextprotocol/server`, `@modelcontextprotocol/client`, and `zod`, then install them
-- [ ] Configure `/mcp` Streamable HTTP endpoint (protocol `2026-07-28`) in `src/modules/mcp/` and bind server to `127.0.0.1` (`localhost`) until Step 3 is approved
-- [ ] Implement read-only `list_systems` MCP tool returning `NEC-01` (mobile app), `NEC-03` (admin portal), and `NEC-07` (wallet) as `hosted access only`, and remaining `NEC-01`..`NEC-15` entries as `not yet assessed`
-- [ ] Verify Step 2: add `test/mcp.e2e-spec.ts` using `@modelcontextprotocol/client` to list tools and call `list_systems`, and confirm it passes
+- [x] Check current documentation for `@nestjs/mcp`, `@modelcontextprotocol/server`, `@modelcontextprotocol/client`, and `zod`, then install them
+- [x] Configure `/mcp` Streamable HTTP endpoint (protocol `2026-07-28`) in `src/modules/mcp/` and bind server to `127.0.0.1` (`localhost`) until Step 3 is approved
+- [x] Implement read-only `list_systems` MCP tool returning `NEC-01` (mobile app), `NEC-03` (admin portal), and `NEC-07` (wallet) as `hosted access only`, and remaining `NEC-01`..`NEC-15` entries as `not yet assessed`
+- [x] Verify Step 2: add `test/mcp.e2e-spec.ts` using `@modelcontextprotocol/client` to list tools and call `list_systems`, and confirm it passes
 
 ## 3. Step 3: Security
-- [ ] Implement `auth.verifier` (`src/modules/security/auth-verifier.service.ts`) to verify external IdP (Keycloak) JWT signature, `iss`, `aud`, `exp`, and `<= 15m` token lifetime
-- [ ] Implement per-agent identity, tool-level scopes, and allowed `system_id` enforcement (deny by default) in `src/modules/security/policy.service.ts`
-- [ ] Add per-request agent revocation check and global kill-switch (`MCP_BLOCK_ALL_AGENTS`)
-- [ ] Add per-agent in-memory rate limiter
-- [ ] Add `AuditLogModel` (`src/models/audit-log.model.ts`) and `AuditService` (`src/modules/audit/audit.service.ts`) to record `agent`, `tool`, `system`, `decision`, and `time` for every allowed or denied call
-- [ ] Enforce fail-closed behavior: if authentication or audit logging fails, return no data
-- [ ] Verify Step 3: add security tests covering missing token, expired token, >15m token, wrong audience, missing scope/disallowed system, revoked agent, kill switch, rate limit, and audit logging on every attempt
+- [x] Implement `auth.verifier` (`src/modules/security/auth-verifier.service.ts`) to verify external IdP (Keycloak) JWT signature, `iss`, `aud`, `exp`, and `<= 15m` token lifetime
+- [x] Implement per-agent identity, tool-level scopes, and allowed `system_id` enforcement (deny by default) in `src/modules/security/policy.service.ts`
+- [x] Add per-request agent revocation check and global kill-switch (`MCP_BLOCK_ALL_AGENTS`)
+- [x] Add per-agent in-memory rate limiter
+- [x] Add `AuditLogModel` (`src/models/audit-log.model.ts`) and `AuditService` (`src/modules/audit/audit.service.ts`) to record `agent`, `tool`, `system`, `decision`, and `time` for every allowed or denied call
+- [x] Enforce fail-closed behavior: if authentication or audit logging fails, return no data
+- [x] Verify Step 3: add security tests covering missing token, expired token, >15m token, wrong audience, missing scope/disallowed system, revoked agent, kill switch, rate limit, and audit logging on every attempt
 
 ## 4. Step 4: Evidence Tools
-- [ ] Add Sequelize models `EvidenceDefectModel`, `EvidenceUatCaseModel`, and `EvidenceTestRunModel` in `src/models/` with `source` and `recorded_at` fields
-- [ ] Add PostgreSQL role/permission SQL setup granting the server DB account `SELECT`-only on evidence tables and `INSERT`-only on `audit_logs`
-- [ ] Build standalone import CLI (`src/cli/import-evidence.ts`) to parse JSON/CSV test records, validate with `zod`, reject likely PII or secrets, and load into DB
-- [ ] Implement paginated read-only MCP tools in `src/modules/evidence/`: `list_open_defects(system_id?, severity?)`, `get_uat_status(system_id)`, and `get_test_results(system_id)`
-- [ ] Ensure every evidence result includes `source` and `recorded_at`, and missing data returns `not_available` (never an empty list)
-- [ ] Verify Step 4: add contract tests for all three tools, importer PII/secret rejection tests, and a DB permission test confirming the server DB account cannot modify evidence
+- [x] Add Sequelize models `EvidenceDefectModel`, `EvidenceUatCaseModel`, and `EvidenceTestRunModel` in `src/models/` with `source` and `recorded_at` fields
+- [x] Add PostgreSQL role/permission SQL setup granting the server DB account `SELECT`-only on evidence tables and `INSERT`-only on `audit_logs`
+- [x] Build standalone import CLI (`src/cli/import-evidence.ts`) to parse JSON/CSV test records, validate with `zod`, reject likely PII or secrets, and load into DB
+- [x] Implement paginated read-only MCP tools in `src/modules/evidence/`: `list_open_defects(system_id?, severity?)`, `get_uat_status(system_id)`, and `get_test_results(system_id)`
+- [x] Ensure every evidence result includes `source` and `recorded_at`, and missing data returns `not_available` (never an empty list)
+- [x] Verify Step 4: add contract tests for all three tools, importer PII/secret rejection tests, and a DB permission test confirming the server DB account cannot modify evidence

@@ -8,6 +8,8 @@ describe('validateEnv', () => {
     CORS_ALLOWED_ORIGINS: 'http://localhost:3000',
     DB_CONNECTION: 'sqlite',
     DB_STORAGE: ':memory:',
+    MCP_RESOURCE_URI: 'http://127.0.0.1:3000/mcp',
+    OIDC_ISSUER: 'https://auth.example.com/realms/nec',
   };
 
   it('passes with valid sqlite configuration', () => {
