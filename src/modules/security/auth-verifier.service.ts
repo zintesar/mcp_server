@@ -40,6 +40,7 @@ export class AuthVerifierService implements McpTokenVerifier {
   }
 
   async verifyAccessToken(token: string): Promise<AuthInfo> {
+    console.log('AUTH check, token length:', token?.length);
     if (!token || typeof token !== 'string') {
       throw new UnauthorizedException('Missing bearer token');
     }
@@ -71,7 +72,8 @@ export class AuthVerifierService implements McpTokenVerifier {
         },
       );
       payload = verified.payload;
-    } catch {
+    } catch (err) {
+      console.log('AUTH rejected:', (err as Error).message);
       throw new UnauthorizedException('Invalid or expired access token');
     }
 

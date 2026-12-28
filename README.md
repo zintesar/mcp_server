@@ -27,8 +27,30 @@ npm run db:init
 
 ## Security & Audit
 - External OIDC/Keycloak bearer JWT verification (`src/modules/security/auth-verifier.service.ts`) validates signature, `iss`, `aud`, `exp`/`nbf`, distinct agent identity, and `<= 15m` token lifetime.
-- Deny-by-default authorization (`src/modules/security/policy.service.ts`) enforces tool scopes, per-agent `allowedSystems` (including when `system_id` is omitted), per-request revocation (`revoked_agents` / `MCP_REVOKED_AGENTS`), and global kill switch (`MCP_BLOCK_ALL_AGENTS`).
+- Deny-by-default authorization (`src/modules/security/policy.service.ts`) enforces tool scopes, per-agent `allowedSystems` (including when `system_id` is omitted), per-request revocation (`revoked_agents` / `MCP_REVOKED_AGENTS`), and the emergency disconnect switch (`mcp_controls.block_all_agents` in DB + `MCP_BLOCK_ALL_AGENTS` env override).
+- The emergency disconnect switch is checked on every `/mcp` request (including `tools/list`) without restarting the server; if the switch cannot be read, access is denied and audited. `nec_mcp_server` has `SELECT`-only permission on `mcp_controls`.
 - Every `/mcp` call is audited in `audit_logs` via `INSERT`-only SQL (no `OUTPUT`/`RETURNING`) and fails closed if audit persistence fails. Unverified tokens are recorded as `unverified`.
+
+### Emergency Disconnect (Admin SQL)
+**SQL Server** (`nec_mcp` database, as DBA/admin):
+```sql
+-- Turn ON (block all agents immediately without restart)
+UPDATE dbo.mcp_controls SET enabled = 1, updated_at = SYSDATETIMEOFFSET() WHERE control_key = N'block_all_agents';
+
+-- Turn OFF (resume normal policy checks)
+UPDATE dbo.mcp_controls SET enabled = 0, updated_at = SYSDATETIMEOFFSET() WHERE control_key = N'block_all_agents';
+```
+
+**SQLite** (local development):
+```sql
+-- Turn ON
+INSERT INTO mcp_controls (control_key, enabled, updated_at)
+VALUES ('block_all_agents', 1, CURRENT_TIMESTAMP)
+ON CONFLICT(control_key) DO UPDATE SET enabled = 1, updated_at = CURRENT_TIMESTAMP;
+
+-- Turn OFF
+UPDATE mcp_controls SET enabled = 0, updated_at = CURRENT_TIMESTAMP WHERE control_key = 'block_all_agents';
+```
 
 ## Evidence Importer & Known Limitations
 Import human-reviewed JSON or CSV evidence files:

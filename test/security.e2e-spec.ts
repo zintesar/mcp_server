@@ -418,4 +418,67 @@ describe('MCP Security & Audit (e2e)', () => {
     expect(logs[0].decision).toBe('deny');
     expect(logs[0].reason).toBe('tool_call_rejected');
   });
+
+  it('blocks tools/list and tools/call without restart when DB block_all_agents is enabled, and audits', async () => {
+    const { McpControlModel } = await import('../src/models/mcp-control.model');
+    await McpControlModel.upsert({
+      control_key: 'block_all_agents',
+      enabled: true,
+      updated_at: new Date(),
+    });
+
+    const token = await signToken({
+      agentId: 'agent-allowed',
+      scope: 'mcp:read',
+    });
+
+    const listRes = await postMcp(
+      { jsonrpc: '2.0', id: 201, method: 'tools/list', params: {} },
+      token,
+    );
+    expect(listRes.status).toBe(403);
+    expect(listRes.text).not.toContain('list_systems');
+
+    const callRes = await postMcp(callListSystemsBody, token);
+    expect(callRes.status).toBe(403);
+    expect(callRes.text).not.toContain('NEC-01');
+
+    const logs = await AuditLogModel.findAll({ order: [['id', 'ASC']] });
+    expect(logs).toHaveLength(2);
+    expect(logs[0].decision).toBe('deny');
+    expect(logs[0].reason).toBe('global_kill_switch_active');
+    expect(logs[1].decision).toBe('deny');
+    expect(logs[1].reason).toBe('global_kill_switch_active');
+
+    await McpControlModel.upsert({
+      control_key: 'block_all_agents',
+      enabled: false,
+      updated_at: new Date(),
+    });
+  });
+
+  it('denies access (fail-closed) when DB block_all_agents switch cannot be read', async () => {
+    const { McpControlModel } = await import('../src/models/mcp-control.model');
+    const spy = jest
+      .spyOn(McpControlModel, 'findByPk')
+      .mockRejectedValueOnce(new Error('DB read failed'));
+
+    const token = await signToken({
+      agentId: 'agent-allowed',
+      scope: 'mcp:read',
+    });
+
+    const res = await postMcp(
+      { jsonrpc: '2.0', id: 202, method: 'tools/list', params: {} },
+      token,
+    );
+    expect(res.status).toBe(403);
+    expect(res.text).not.toContain('list_systems');
+
+    const logs = await AuditLogModel.findAll();
+    expect(logs).toHaveLength(1);
+    expect(logs[0].decision).toBe('deny');
+
+    spy.mockRestore();
+  });
 });

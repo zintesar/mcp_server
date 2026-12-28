@@ -72,16 +72,18 @@ describeMssql('SQL Server nec_mcp_server Permissions (e2e)', () => {
     });
     await adminSequelize.authenticate();
 
+    // Logins must exist before the setup script maps users to them.
+    for (const login of ['nec_mcp_server', 'nec_mcp_importer']) {
+      await adminSequelize.query(`
+        IF SUSER_ID(N'${login}') IS NULL
+          CREATE LOGIN ${login} WITH PASSWORD = N'${serverPass.replace(/'/g, "''")}';
+      `);
+    }
+
     const setupSql = await fs.readFile(resolveMssqlSetupSqlPath(), 'utf8');
     await adminSequelize.query(setupSql);
     // Verify setup script is idempotent (safe to run twice)
     await adminSequelize.query(setupSql);
-
-    await adminSequelize.query(`
-      IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'nec_mcp_server')
-        CREATE LOGIN nec_mcp_server WITH PASSWORD = N'${serverPass.replace(/'/g, "''")}';
-      ALTER USER nec_mcp_server WITH LOGIN = nec_mcp_server;
-    `);
 
     await adminSequelize.query(`
       DELETE FROM dbo.audit_logs;
@@ -241,6 +243,18 @@ describeMssql('SQL Server nec_mcp_server Permissions (e2e)', () => {
     );
     const text = await res.text();
     expect(text).not.toContain('MSSQL seeded defect');
+
+    const [revokedAuditRows] = await adminSequelize.query(
+      "SELECT agent_id, decision, reason FROM dbo.audit_logs WHERE agent_id = N'agent-revoked'",
+    );
+    const rows = revokedAuditRows as Array<{
+      agent_id: string;
+      decision: string;
+      reason: string;
+    }>;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].decision).toBe('deny');
+    expect(rows[0].reason).toBe('agent_revoked');
   });
 
   it('denies INSERT/UPDATE/DELETE on evidence tables and SELECT/UPDATE/DELETE on audit_logs for nec_mcp_server', async () => {
@@ -291,6 +305,12 @@ describeMssql('SQL Server nec_mcp_server Permissions (e2e)', () => {
     await expect(
       serverSequelize.query(
         "DELETE FROM dbo.evidence_defects WHERE system_id = N'NEC-07'",
+      ),
+    ).rejects.toThrow(/permission was denied/i);
+
+    await expect(
+      serverSequelize.query(
+        "UPDATE dbo.mcp_controls SET enabled = 1 WHERE control_key = N'block_all_agents'",
       ),
     ).rejects.toThrow(/permission was denied/i);
 

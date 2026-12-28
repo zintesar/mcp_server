@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { databaseProviders } from '../config/database/database.providers';
+import { McpControlModel } from '../models/mcp-control.model';
 
 async function main() {
   if (process.env.DB_CONNECTION !== 'sqlite') {
@@ -11,6 +12,14 @@ async function main() {
   const sequelize = await databaseProviders[0].useFactory();
   try {
     await sequelize.sync();
+    await McpControlModel.findOrCreate({
+      where: { control_key: 'block_all_agents' },
+      defaults: {
+        control_key: 'block_all_agents',
+        enabled: false,
+        updated_at: new Date(),
+      },
+    });
     console.log('SQLite development tables initialized');
   } finally {
     await sequelize.close();

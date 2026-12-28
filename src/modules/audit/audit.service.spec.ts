@@ -15,12 +15,10 @@ describe('AuditService', () => {
     sequelize.addModels([AuditLogModel]);
 
     const executedSql: string[] = [];
-    jest
-      .spyOn(sequelize, 'query')
-      .mockImplementation(async (sql: unknown) => {
-        executedSql.push(String(sql));
-        return [[], 1] as never;
-      });
+    jest.spyOn(sequelize, 'query').mockImplementation(async (sql: unknown) => {
+      executedSql.push(String(sql));
+      return [[], 1] as never;
+    });
 
     const service = new AuditService(sequelize);
     await service.record({

@@ -20,6 +20,7 @@ describe('PolicyService', () => {
     } as unknown as ConfigService;
 
     const policyService = new PolicyService(configService);
+    jest.spyOn(policyService, 'isKillSwitchActive').mockResolvedValue(false);
     jest.spyOn(policyService, 'isAgentRevoked').mockResolvedValue(false);
 
     const unknown = await policyService.authorizeToolCall(

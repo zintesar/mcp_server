@@ -23,6 +23,23 @@ BEGIN
   );
 END;
 
+IF OBJECT_ID(N'dbo.mcp_controls', N'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.mcp_controls (
+    control_key NVARCHAR(64) NOT NULL PRIMARY KEY,
+    enabled BIT NOT NULL CONSTRAINT DF_mcp_controls_enabled DEFAULT 0,
+    updated_at DATETIMEOFFSET NOT NULL CONSTRAINT DF_mcp_controls_updated_at DEFAULT SYSDATETIMEOFFSET()
+  );
+END;
+
+IF NOT EXISTS (
+  SELECT 1 FROM dbo.mcp_controls WHERE control_key = N'block_all_agents'
+)
+BEGIN
+  INSERT INTO dbo.mcp_controls (control_key, enabled, updated_at)
+  VALUES (N'block_all_agents', 0, SYSDATETIMEOFFSET());
+END;
+
 IF OBJECT_ID(N'dbo.evidence_defects', N'U') IS NULL
 BEGIN
   CREATE TABLE dbo.evidence_defects (
@@ -100,15 +117,27 @@ BEGIN
     ON dbo.evidence_test_runs (system_id, recorded_at);
 END;
 
--- Create database users if not already provisioned by DBA (no passwords here).
+-- A DBA must create the two server logins first (no passwords are stored here):
+--   CREATE LOGIN nec_mcp_server WITH PASSWORD = N'<strong password>';
+--   CREATE LOGIN nec_mcp_importer WITH PASSWORD = N'<strong password>';
+-- A user created WITHOUT LOGIN can never be mapped to a login, so drop any left by an older run.
+IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'nec_mcp_server' AND authentication_type = 0)
+  DROP USER nec_mcp_server;
+IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'nec_mcp_importer' AND authentication_type = 0)
+  DROP USER nec_mcp_importer;
+
 IF DATABASE_PRINCIPAL_ID(N'nec_mcp_server') IS NULL
 BEGIN
-  CREATE USER nec_mcp_server WITHOUT LOGIN;
+  IF SUSER_ID(N'nec_mcp_server') IS NULL
+    THROW 50001, 'Create the nec_mcp_server login first', 1;
+  CREATE USER nec_mcp_server FOR LOGIN nec_mcp_server;
 END;
 
 IF DATABASE_PRINCIPAL_ID(N'nec_mcp_importer') IS NULL
 BEGIN
-  CREATE USER nec_mcp_importer WITHOUT LOGIN;
+  IF SUSER_ID(N'nec_mcp_importer') IS NULL
+    THROW 50002, 'Create the nec_mcp_importer login first', 1;
+  CREATE USER nec_mcp_importer FOR LOGIN nec_mcp_importer;
 END;
 
 -- Runtime MCP server user: SELECT on evidence & revoked_agents, INSERT-only on audit_logs.
@@ -116,15 +145,17 @@ GRANT SELECT ON dbo.evidence_defects TO nec_mcp_server;
 GRANT SELECT ON dbo.evidence_uat_cases TO nec_mcp_server;
 GRANT SELECT ON dbo.evidence_test_runs TO nec_mcp_server;
 GRANT SELECT ON dbo.revoked_agents TO nec_mcp_server;
+GRANT SELECT ON dbo.mcp_controls TO nec_mcp_server;
 GRANT INSERT ON dbo.audit_logs TO nec_mcp_server;
 
 DENY INSERT, UPDATE, DELETE ON dbo.evidence_defects TO nec_mcp_server;
 DENY INSERT, UPDATE, DELETE ON dbo.evidence_uat_cases TO nec_mcp_server;
 DENY INSERT, UPDATE, DELETE ON dbo.evidence_test_runs TO nec_mcp_server;
 DENY INSERT, UPDATE, DELETE ON dbo.revoked_agents TO nec_mcp_server;
+DENY INSERT, UPDATE, DELETE ON dbo.mcp_controls TO nec_mcp_server;
 DENY SELECT, UPDATE, DELETE ON dbo.audit_logs TO nec_mcp_server;
 
--- Offline importer user: SELECT & INSERT on evidence tables only; no access to audit_logs.
+-- Offline importer user: SELECT & INSERT on evidence tables only; no access to audit_logs or mcp_controls.
 GRANT SELECT, INSERT ON dbo.evidence_defects TO nec_mcp_importer;
 GRANT SELECT, INSERT ON dbo.evidence_uat_cases TO nec_mcp_importer;
 GRANT SELECT, INSERT ON dbo.evidence_test_runs TO nec_mcp_importer;
@@ -133,3 +164,4 @@ DENY UPDATE, DELETE ON dbo.evidence_defects TO nec_mcp_importer;
 DENY UPDATE, DELETE ON dbo.evidence_uat_cases TO nec_mcp_importer;
 DENY UPDATE, DELETE ON dbo.evidence_test_runs TO nec_mcp_importer;
 DENY SELECT, INSERT, UPDATE, DELETE ON dbo.audit_logs TO nec_mcp_importer;
+DENY SELECT, INSERT, UPDATE, DELETE ON dbo.mcp_controls TO nec_mcp_importer;

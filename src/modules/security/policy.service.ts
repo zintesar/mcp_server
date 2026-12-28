@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { McpControlModel } from '../../models/mcp-control.model';
 import { RevokedAgentModel } from '../../models/revoked-agent.model';
 import type { AgentPolicy } from './security.types';
 
@@ -71,17 +72,28 @@ export class PolicyService {
   }
 
   setKillSwitch(blocked: boolean | null): void {
-    this.runtimeKillSwitch = blocked;
+    this.runtimeKillSwitch = blocked ? true : null;
   }
 
-  isKillSwitchActive(): boolean {
-    if (this.runtimeKillSwitch !== null) {
-      return this.runtimeKillSwitch;
+  /**
+   * Checks the emergency disconnect switch on every request:
+   * - MCP_BLOCK_ALL_AGENTS=true (env override) or runtimeKillSwitch=true blocks immediately.
+   * - Otherwise reads `block_all_agents` from `mcp_controls` in the database.
+   * - Throws if the database switch cannot be read so callers fail closed.
+   */
+  async isKillSwitchActive(): Promise<boolean> {
+    if (this.runtimeKillSwitch === true) {
+      return true;
     }
-    return (
+    if (
       this.configService.get<string>('MCP_BLOCK_ALL_AGENTS') === 'true' ||
       process.env.MCP_BLOCK_ALL_AGENTS === 'true'
-    );
+    ) {
+      return true;
+    }
+
+    const control = await McpControlModel.findByPk('block_all_agents');
+    return Boolean(control?.enabled);
   }
 
   async revokeAgent(agentId: string, reason = 'revoked'): Promise<void> {
@@ -129,7 +141,7 @@ export class PolicyService {
     toolName: string,
     systemId?: string,
   ): Promise<AuthorizationDecision> {
-    if (this.isKillSwitchActive()) {
+    if (await this.isKillSwitchActive()) {
       return { allowed: false, reason: 'global_kill_switch_active' };
     }
 

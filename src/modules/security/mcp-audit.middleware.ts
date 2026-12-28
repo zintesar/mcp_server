@@ -2,6 +2,7 @@ import { Injectable, NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Response } from 'express';
 import { AuditService } from '../audit/audit.service';
 import { AuthVerifierService } from './auth-verifier.service';
+import { PolicyService } from './policy.service';
 import { MCP_AUDITED_SYMBOL, type McpRequestWithAudit } from './security.types';
 
 const KNOWN_MCP_METHODS = new Set([
@@ -18,9 +19,56 @@ export class McpAuditMiddleware implements NestMiddleware {
   constructor(
     private readonly auditService: AuditService,
     private readonly authVerifierService: AuthVerifierService,
+    private readonly policyService: PolicyService,
   ) {}
 
   use(req: McpRequestWithAudit, res: Response, next: NextFunction): void {
+    void this.handleRequest(req, res, next);
+  }
+
+  private async handleRequest(
+    req: McpRequestWithAudit,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    let killSwitchBlocked = false;
+    let killSwitchReason = 'global_kill_switch_active';
+
+    try {
+      killSwitchBlocked = await this.policyService.isKillSwitchActive();
+    } catch {
+      killSwitchBlocked = true;
+      killSwitchReason = 'kill_switch_check_failed';
+    }
+
+    if (killSwitchBlocked) {
+      req[MCP_AUDITED_SYMBOL] = true;
+      const { toolName, systemId } = this.extractRpcTarget(req.body);
+      const agentId = this.resolveVerifiedOrAnonymousAgentId(
+        req.headers.authorization,
+      );
+      try {
+        await this.auditService.record({
+          agentId,
+          toolName,
+          systemId,
+          decision: 'deny',
+          reason: killSwitchReason,
+        });
+      } catch {
+        // Still deny even if audit fails
+      }
+      res.status(403).json({
+        jsonrpc: '2.0',
+        error: {
+          code: -32001,
+          message: 'Access blocked by emergency disconnect',
+        },
+        id: null,
+      });
+      return;
+    }
+
     const originalEnd = res.end.bind(res);
     let handled = false;
 
