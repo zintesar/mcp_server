@@ -41,6 +41,8 @@ describe('validateEnv', () => {
       DB_NAME_PRODUCTION: 'nec_mcp',
       MCP_RESOURCE_URI: 'https://mcp.example.com/mcp',
       OIDC_ISSUER: 'https://auth.example.com/realms/nec',
+      OIDC_JWKS_URI:
+        'https://auth.example.com/realms/nec/protocol/openid-connect/certs',
     });
 
     expect(result.DB_CONNECTION).toBe('mssql');
@@ -85,5 +87,34 @@ describe('validateEnv', () => {
     expect(result.UAT_ADMIN_TOKEN_VALIDITY_DAYS).toBe(90);
     expect(result.UAT_ADMIN_TIMEOUT_MS).toBe(5000);
     expect(result.UAT_ADMIN_MAX_RESPONSE_BYTES).toBe(1048576);
+  });
+
+  it('requires OIDC_JWKS_URI and rejects OIDC_PUBLIC_KEY_PEM in production', () => {
+    const prodBase = {
+      NODE_ENV: 'production',
+      PORT: '3000',
+      HOST: '127.0.0.1',
+      CORS_ALLOWED_ORIGINS: 'https://portal.example.com',
+      DB_CONNECTION: 'mssql',
+      DB_HOST: 'sql.internal',
+      DB_PORT: '1433',
+      DB_USER: 'nec_mcp_server',
+      DB_PASS: 'placeholder-pass',
+      DB_NAME_PRODUCTION: 'nec_mcp',
+      MCP_RESOURCE_URI: 'https://mcp.example.com/mcp',
+      OIDC_ISSUER: 'https://auth.example.com/realms/nec',
+    };
+
+    expect(() => validateEnv(prodBase)).toThrow(/OIDC_JWKS_URI is required/i);
+
+    expect(() =>
+      validateEnv({
+        ...prodBase,
+        OIDC_JWKS_URI:
+          'https://auth.example.com/realms/nec/protocol/openid-connect/certs',
+        OIDC_PUBLIC_KEY_PEM:
+          '-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----',
+      }),
+    ).toThrow(/OIDC_PUBLIC_KEY_PEM is not allowed/i);
   });
 });

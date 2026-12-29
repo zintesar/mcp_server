@@ -151,8 +151,17 @@ export class AuthVerifierService implements McpTokenVerifier {
   }
 
   private async getKeyResolver(): Promise<KeyResolver> {
+    const nodeEnv = this.configService.get<string>('NODE_ENV');
+    const isLocalOrTest = nodeEnv === 'development' || nodeEnv === 'test';
     const publicKeyPem = this.configService.get<string>('OIDC_PUBLIC_KEY_PEM');
-    if (publicKeyPem) {
+
+    if (!isLocalOrTest && publicKeyPem?.trim()) {
+      throw new UnauthorizedException(
+        'OIDC_PUBLIC_KEY_PEM is disabled outside development and test environments',
+      );
+    }
+
+    if (isLocalOrTest && publicKeyPem?.trim()) {
       const normalizedPem = publicKeyPem.replace(/\\n/g, '\n');
       if (this.keyResolver && this.cachedPublicKeyPem === normalizedPem) {
         return this.keyResolver;
@@ -164,7 +173,7 @@ export class AuthVerifierService implements McpTokenVerifier {
     }
 
     const jwksUri = this.configService.get<string>('OIDC_JWKS_URI');
-    if (jwksUri) {
+    if (jwksUri?.trim()) {
       if (this.keyResolver && this.cachedJwksUri === jwksUri) {
         return this.keyResolver;
       }
@@ -175,7 +184,9 @@ export class AuthVerifierService implements McpTokenVerifier {
     }
 
     throw new UnauthorizedException(
-      'No OIDC_JWKS_URI or OIDC_PUBLIC_KEY_PEM configured for token verification',
+      isLocalOrTest
+        ? 'No OIDC_JWKS_URI or OIDC_PUBLIC_KEY_PEM configured for token verification'
+        : 'OIDC_JWKS_URI is required outside development and test environments',
     );
   }
 }

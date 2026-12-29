@@ -18,6 +18,7 @@ Copy `.env.example` to `.env` and populate all required values. Startup fails fa
 - `MCP_ALLOWED_HOSTS` configures allowed `Host` header hostnames (`localhost,127.0.0.1,[::1]` by default).
 - `DB_CONNECTION` accepts `mssql` or `sqlite` (refused in `production`).
 - `DB_ENCRYPT` defaults to `true`; `DB_TRUST_SERVER_CERTIFICATE` defaults to `false` (set `true` only for local testing).
+- `UAT_ADMIN_BASE_URL`, `UAT_ADMIN_TOKEN_PATH` (default `/auth/mcp-token`), `UAT_ADMIN_USERNAME`, `UAT_ADMIN_PASSWORD`, `UAT_ADMIN_TOKEN_VALIDITY_DAYS` (default `90`), and `UAT_ADMIN_SYSTEM_ID` (default `NEC-03`) configure the optional read-only UAT Admin Service client.
 - TLS is terminated at the reverse proxy; the application does not load local SSL certificates or hardcoded passphrases.
 
 For local SQLite development, initialize tables explicitly:
@@ -51,6 +52,15 @@ ON CONFLICT(control_key) DO UPDATE SET enabled = 1, updated_at = CURRENT_TIMESTA
 -- Turn OFF
 UPDATE mcp_controls SET enabled = 0, updated_at = CURRENT_TIMESTAMP WHERE control_key = 'block_all_agents';
 ```
+
+## UAT Admin Service Integration (Phase 2)
+- `src/modules/uat-admin/` provides a strict `GET`-only client (`UatAdminClient`) with an explicit path allowlist (`UAT_ADMIN_GET_ALLOWLIST`), 90-day bearer token caching via `POST /auth/mcp-token`, request timeout (`UAT_ADMIN_TIMEOUT_MS`), and response size cap (`UAT_ADMIN_MAX_RESPONSE_BYTES`).
+- Responses are scrubbed through `uat-admin.sanitizer.ts` (field allowlisting; strips `config_json`, `active_flow`, `credentials`, `vault_path`, emails, `api_url`, `ref_id`, and request/response bodies).
+- Read-only MCP tools exposed (scoped to `UAT_ADMIN_SYSTEM_ID`, default `NEC-03`):
+  - `get_service_health` (returns `not_available` until an upstream `/health` endpoint is added)
+  - `list_partners` (`/payout-connectors`, paginated)
+  - `get_partner_status` (`/payout-connectors/:id` + `/payout-connectors/:id/cache-status`)
+  - `get_sanitised_logs` (`/gateway-logs`, or `/banking-providers/api-logs` for `Roots`)
 
 ## Evidence Importer & Known Limitations
 Import human-reviewed JSON or CSV evidence files:

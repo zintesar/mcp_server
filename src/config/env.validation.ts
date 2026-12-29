@@ -205,6 +205,23 @@ export function validateEnv(config: Record<string, unknown>) {
     );
   }
 
+  const isLocalOrTest =
+    validatedConfig.NODE_ENV === 'development' ||
+    validatedConfig.NODE_ENV === 'test';
+
+  if (!isLocalOrTest) {
+    if (validatedConfig.OIDC_PUBLIC_KEY_PEM?.trim()) {
+      throw new Error(
+        'Configuration validation failed: OIDC_PUBLIC_KEY_PEM is not allowed outside development or test',
+      );
+    }
+    if (!validatedConfig.OIDC_JWKS_URI?.trim()) {
+      throw new Error(
+        'Configuration validation failed: OIDC_JWKS_URI is required outside development or test',
+      );
+    }
+  }
+
   const errors = validateSync(validatedConfig, {
     skipMissingProperties: false,
   });
