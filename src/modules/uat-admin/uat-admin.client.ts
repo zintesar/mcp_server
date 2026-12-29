@@ -5,6 +5,7 @@ export const UAT_ADMIN_FETCH = Symbol('UAT_ADMIN_FETCH');
 export const UAT_ADMIN_ALLOWED_PATHS = Symbol('UAT_ADMIN_ALLOWED_PATHS');
 
 export type UatFetchFn = typeof fetch;
+export type AllowedPathPattern = string | RegExp;
 
 interface CachedToken {
   accessToken: string;
@@ -53,7 +54,8 @@ export class UatAdminClient {
   private readonly validityDays: number;
   private readonly timeoutMs: number;
   private readonly maxResponseBytes: number;
-  private readonly allowedPaths: Set<string>;
+  private readonly allowedExactPaths: Set<string>;
+  private readonly allowedPathRegexes: RegExp[];
   private readonly fetchFn: UatFetchFn;
 
   private cachedToken: CachedToken | null = null;
@@ -64,7 +66,7 @@ export class UatAdminClient {
     @Optional() @Inject(UAT_ADMIN_FETCH) fetchFn?: UatFetchFn,
     @Optional()
     @Inject(UAT_ADMIN_ALLOWED_PATHS)
-    allowedPaths: readonly string[] = [],
+    allowedPaths: readonly AllowedPathPattern[] = [],
   ) {
     const rawBaseUrl = this.configService.get<string>('UAT_ADMIN_BASE_URL');
     this.baseUrl = rawBaseUrl ? rawBaseUrl.replace(/\/+$/, '') : null;
@@ -86,7 +88,18 @@ export class UatAdminClient {
       this.configService.get<number>('UAT_ADMIN_TIMEOUT_MS') ?? 5000;
     this.maxResponseBytes =
       this.configService.get<number>('UAT_ADMIN_MAX_RESPONSE_BYTES') ?? 1048576;
-    this.allowedPaths = new Set(allowedPaths.map((p) => this.normalizePath(p)));
+
+    const exactPaths: string[] = [];
+    const regexes: RegExp[] = [];
+    for (const pattern of allowedPaths) {
+      if (typeof pattern === 'string') {
+        exactPaths.push(this.normalizePath(pattern));
+      } else {
+        regexes.push(pattern);
+      }
+    }
+    this.allowedExactPaths = new Set(exactPaths);
+    this.allowedPathRegexes = regexes;
     this.fetchFn = fetchFn ?? fetch;
   }
 
@@ -95,7 +108,17 @@ export class UatAdminClient {
   }
 
   getAllowedPaths(): string[] {
-    return Array.from(this.allowedPaths.values());
+    return [
+      ...Array.from(this.allowedExactPaths.values()),
+      ...this.allowedPathRegexes.map((r) => r.source),
+    ];
+  }
+
+  private isPathAllowed(normalizedPath: string): boolean {
+    if (this.allowedExactPaths.has(normalizedPath)) {
+      return true;
+    }
+    return this.allowedPathRegexes.some((regex) => regex.test(normalizedPath));
   }
 
   /**
@@ -113,7 +136,7 @@ export class UatAdminClient {
     }
 
     const normalizedPath = this.normalizePath(path);
-    if (!this.allowedPaths.has(normalizedPath)) {
+    if (!this.isPathAllowed(normalizedPath)) {
       throw new UatAdminError(
         'path_not_allowed',
         `Path is not in the UAT GET allowlist: ${normalizedPath}`,

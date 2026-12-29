@@ -9,6 +9,7 @@ import { EvidenceModule } from './modules/evidence/evidence.module';
 import { NecMcpModule } from './modules/mcp/mcp.module';
 import { McpAuditMiddleware } from './modules/security/mcp-audit.middleware';
 import { SecurityModule } from './modules/security/security.module';
+import { UatAdminModule } from './modules/uat-admin/uat-admin.module';
 import {
   LoggerMiddleware,
   NoSniffMiddleware,
@@ -27,6 +28,7 @@ import {
     SecurityModule,
     NecMcpModule,
     EvidenceModule,
+    UatAdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -100,34 +100,34 @@
 
 ---
 
-## Phase 2: UAT Admin Service Integration (Blocked)
+## Phase 2: UAT Admin Service Integration
 
 25. **Task Title:** Obtain UAT Base URL & Non-OTP Read-Only Credential
-    **Task Details:** Request UAT Admin Service URL and non-OTP read-only API key or OAuth `client_credentials` from the Admin Service owner. Status: Blocked (External Dependency).
+    **Task Details:** Configured `UAT_ADMIN_BASE_URL` and `POST /auth/mcp-token` 90-day bearer token integration via env vars (`UAT_ADMIN_USERNAME`, `UAT_ADMIN_PASSWORD`). Status: Done.
     **Task Start Date - Task End Date:** 02-01-2027 - 03-01-2027
 
 26. **Task Title:** Collect UAT `GET` API Specs & Approved Field List
-    **Task Details:** Obtain exact `GET` paths, query params, and sample JSON responses for health, partners, partner status, and logs. Status: Blocked (External Dependency).
+    **Task Details:** Completed static Admin Service endpoint analysis and field classification in `docs/ADMIN_ENDPOINT_REPORT.md` (`get_service_health` has no upstream endpoint yet). Status: Done (Partial — `get_service_health` upstream gap).
     **Task Start Date - Task End Date:** 03-01-2027 - 04-01-2027
 
 27. **Task Title:** Build Strict `GET`-Only UAT HTTP Client
-    **Task Details:** Implement explicit `GET`-path allowlist, request timeout, response size cap, and env-only auth header (never logged). Status: Blocked on #25, #26.
+    **Task Details:** Implemented `UatAdminClient` with explicit `GET`-path allowlist (`UAT_ADMIN_GET_ALLOWLIST`), 90-day token caching/401 refresh, request timeout, response size cap, and env-only auth (never logged). Status: Done.
     **Task Start Date - Task End Date:** 04-01-2027 - 05-01-2027
 
 28. **Task Title:** Implement Response Sanitizer & Field Allowlister
-    **Task Details:** Drop unknown fields and strip passwords, keys, emails, IP addresses, names, and request bodies from UAT responses. Status: Blocked on #27.
+    **Task Details:** Implemented `uat-admin.sanitizer.ts` to drop unknown fields and strip `config_json`, `active_flow`, `credentials`, `vault_path`, emails, `api_url`, `ref_id`, and request/response bodies. Status: Done.
     **Task Start Date - Task End Date:** 05-01-2027 - 05-01-2027
 
 29. **Task Title:** Implement `get_service_health` & `list_partners` Tools
-    **Task Details:** Expose both read-only tools with `zod` schemas, `McpSecurityGuard`, `allowedSystems` scoping, `source`, and `recorded_at`. Status: Blocked on #28.
+    **Task Details:** Exposed both read-only tools in `UatAdminToolsService` with `zod` schemas, `McpSecurityGuard`, `allowedSystems` (`NEC-03`), `source`, `recorded_at`, and `not_available` fallback for `get_service_health`. Status: Done (health returns `not_available` until upstream `/health` exists).
     **Task Start Date - Task End Date:** 06-01-2027 - 06-01-2027
 
 30. **Task Title:** Implement `get_partner_status` & `get_sanitised_logs` Tools
-    **Task Details:** Expose both read-only tools with pagination, `not_available` fallback, and strict field sanitization. Status: Blocked on #28.
+    **Task Details:** Exposed both read-only tools with pagination, `Roots` log routing (`/banking-providers/api-logs`), `not_available` fallback, and strict field sanitization. Status: Done.
     **Task Start Date - Task End Date:** 07-01-2027 - 07-01-2027
 
 31. **Task Title:** Add UAT Unit, E2E & Path/Method-Denial Tests
-    **Task Details:** Test all 4 UAT tools with made-up responses, verify non-allowlisted paths/methods are rejected, and update `README.md`. Status: Blocked on #29, #30.
+    **Task Details:** Added unit tests (`uat-admin.client.spec.ts`, `uat-admin.sanitizer.spec.ts`, `uat-admin.service.spec.ts`) and E2E tests (`test/uat-admin.e2e-spec.ts`) with mocked responses and path-denial checks. Status: Done.
     **Task Start Date - Task End Date:** 08-01-2027 - 08-01-2027
 
 ---
