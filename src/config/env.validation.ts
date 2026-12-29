@@ -13,8 +13,8 @@ import {
 } from 'class-validator';
 
 class EnvironmentVariables {
-  @IsIn(['development', 'test', 'production'])
-  NODE_ENV: 'development' | 'test' | 'production';
+  @IsIn(['development', 'test', 'uat', 'production'])
+  NODE_ENV: 'development' | 'test' | 'uat' | 'production';
 
   @Type(() => Number)
   @IsInt()
@@ -71,6 +71,11 @@ class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   DB_NAME_TEST?: string;
+
+  @ValidateIf((o) => o.DB_CONNECTION === 'mssql' && o.NODE_ENV === 'uat')
+  @IsString()
+  @IsNotEmpty()
+  DB_NAME_UAT?: string;
 
   @ValidateIf((o) => o.DB_CONNECTION === 'mssql' && o.NODE_ENV === 'production')
   @IsString()
@@ -197,11 +202,12 @@ export function validateEnv(config: Record<string, unknown>) {
   });
 
   if (
-    validatedConfig.NODE_ENV === 'production' &&
+    (validatedConfig.NODE_ENV === 'uat' ||
+      validatedConfig.NODE_ENV === 'production') &&
     validatedConfig.DB_CONNECTION === 'sqlite'
   ) {
     throw new Error(
-      'Configuration validation failed: DB_CONNECTION cannot be sqlite when NODE_ENV=production',
+      `Configuration validation failed: DB_CONNECTION cannot be sqlite when NODE_ENV=${validatedConfig.NODE_ENV}`,
     );
   }
 

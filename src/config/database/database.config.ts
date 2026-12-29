@@ -48,6 +48,9 @@ export const databaseConfig: IDatabaseConfig = {
   get test() {
     return buildConfig(process.env.DB_NAME_TEST);
   },
+  get uat() {
+    return buildConfig(process.env.DB_NAME_UAT);
+  },
   get production() {
     return buildConfig(process.env.DB_NAME_PRODUCTION);
   },

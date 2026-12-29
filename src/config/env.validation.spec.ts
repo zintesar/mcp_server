@@ -117,4 +117,50 @@ describe('validateEnv', () => {
       }),
     ).toThrow(/OIDC_PUBLIC_KEY_PEM is not allowed/i);
   });
+
+  it('supports uat profile with mssql + DB_NAME_UAT + OIDC_JWKS_URI and refuses sqlite/local PEM', () => {
+    const uatValid = {
+      NODE_ENV: 'uat',
+      PORT: '3000',
+      HOST: '127.0.0.1',
+      CORS_ALLOWED_ORIGINS: 'https://uat-portal.example.com',
+      DB_CONNECTION: 'mssql',
+      DB_HOST: 'sql-uat.internal',
+      DB_PORT: '1433',
+      DB_USER: 'nec_mcp_server',
+      DB_PASS: 'placeholder-pass',
+      DB_NAME_UAT: 'nec_mcp_uat',
+      MCP_RESOURCE_URI: 'https://mcp-uat.example.com/mcp',
+      OIDC_ISSUER: 'https://auth-uat.example.com/realms/nec',
+      OIDC_JWKS_URI:
+        'https://auth-uat.example.com/realms/nec/protocol/openid-connect/certs',
+    };
+
+    const result = validateEnv(uatValid);
+    expect(result.NODE_ENV).toBe('uat');
+    expect(result.DB_NAME_UAT).toBe('nec_mcp_uat');
+
+    expect(() =>
+      validateEnv({
+        ...validSqliteEnv,
+        NODE_ENV: 'uat',
+        OIDC_JWKS_URI: uatValid.OIDC_JWKS_URI,
+      }),
+    ).toThrow(/sqlite.*uat/i);
+
+    expect(() =>
+      validateEnv({
+        ...uatValid,
+        OIDC_JWKS_URI: undefined,
+      }),
+    ).toThrow(/OIDC_JWKS_URI is required/i);
+
+    expect(() =>
+      validateEnv({
+        ...uatValid,
+        OIDC_PUBLIC_KEY_PEM:
+          '-----BEGIN PUBLIC KEY-----\nTEST\n-----END PUBLIC KEY-----',
+      }),
+    ).toThrow(/OIDC_PUBLIC_KEY_PEM is not allowed/i);
+  });
 });

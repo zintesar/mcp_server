@@ -17,5 +17,6 @@ export interface IDatabaseConfigAttributes {
 export interface IDatabaseConfig {
   development: IDatabaseConfigAttributes;
   test: IDatabaseConfigAttributes;
+  uat: IDatabaseConfigAttributes;
   production: IDatabaseConfigAttributes;
 }

@@ -2,6 +2,7 @@ import { Sequelize } from 'sequelize-typescript';
 import {
   DEVELOPMENT,
   TEST,
+  UAT,
   PRODUCTION,
   DATABASE_CONNECTION,
 } from '../constants';
@@ -24,6 +25,9 @@ async function createSequelizeInstance(): Promise<Sequelize> {
         break;
       case TEST:
         config = databaseConfig.test;
+        break;
+      case UAT:
+        config = databaseConfig.uat;
         break;
       case PRODUCTION:
         config = databaseConfig.production;
