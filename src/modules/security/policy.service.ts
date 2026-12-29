@@ -53,6 +53,10 @@ export class PolicyService {
           scopes: Array.isArray((policy as AgentPolicy).scopes)
             ? [...((policy as AgentPolicy).scopes ?? [])]
             : undefined,
+          expires_at:
+            typeof (policy as AgentPolicy).expires_at === 'string'
+              ? (policy as AgentPolicy).expires_at
+              : undefined,
         });
       }
     }
@@ -66,9 +70,26 @@ export class PolicyService {
     this.runtimePolicies.clear();
   }
 
+  private checkPolicyExpiry(policy: AgentPolicy): string | null {
+    if (policy.expires_at === undefined) {
+      return null;
+    }
+    const expiresAtMs = Date.parse(policy.expires_at);
+    if (!Number.isFinite(expiresAtMs)) {
+      return 'policy_grant_invalid_expiry';
+    }
+    if (Date.now() >= expiresAtMs) {
+      return 'policy_grant_expired';
+    }
+    return null;
+  }
+
   getAllowedSystems(agentId: string): string[] {
     const policy = this.runtimePolicies.get(agentId);
-    return policy ? [...policy.allowedSystems] : [];
+    if (!policy || this.checkPolicyExpiry(policy) !== null) {
+      return [];
+    }
+    return [...policy.allowedSystems];
   }
 
   setKillSwitch(blocked: boolean | null): void {
@@ -157,6 +178,11 @@ export class PolicyService {
     const policy = this.runtimePolicies.get(agentId);
     if (!policy) {
       return { allowed: false, reason: 'deny_by_default_no_policy' };
+    }
+
+    const expiryReason = this.checkPolicyExpiry(policy);
+    if (expiryReason) {
+      return { allowed: false, reason: expiryReason };
     }
 
     if (!policy.allowedTools.includes(toolName)) {
