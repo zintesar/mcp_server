@@ -143,6 +143,52 @@ class EnvironmentVariables {
   @Min(1)
   @Max(900)
   MCP_MAX_TOKEN_TTL_SECONDS?: number;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  UAT_ADMIN_BASE_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  UAT_ADMIN_TOKEN_PATH?: string = '/auth/mcp-token';
+
+  @ValidateIf((o) => Boolean(o.UAT_ADMIN_BASE_URL))
+  @IsString()
+  @IsNotEmpty()
+  UAT_ADMIN_USERNAME?: string;
+
+  @ValidateIf((o) => Boolean(o.UAT_ADMIN_BASE_URL))
+  @IsString()
+  @IsNotEmpty()
+  UAT_ADMIN_PASSWORD?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  UAT_ADMIN_TOKEN_VALIDITY_DAYS?: number = 90;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  UAT_ADMIN_SYSTEM_ID?: string = 'NEC-03';
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(500)
+  @Max(60000)
+  UAT_ADMIN_TIMEOUT_MS?: number = 5000;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1024)
+  @Max(10485760)
+  UAT_ADMIN_MAX_RESPONSE_BYTES?: number = 1048576;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

@@ -65,4 +65,25 @@ describe('validateEnv', () => {
       }),
     ).toThrow('Configuration validation failed');
   });
+
+  it('requires UAT_ADMIN_USERNAME and UAT_ADMIN_PASSWORD when UAT_ADMIN_BASE_URL is set', () => {
+    expect(() =>
+      validateEnv({
+        ...validSqliteEnv,
+        UAT_ADMIN_BASE_URL: 'http://localhost:5001/necdbweb',
+      }),
+    ).toThrow('Configuration validation failed');
+
+    const result = validateEnv({
+      ...validSqliteEnv,
+      UAT_ADMIN_BASE_URL: 'http://localhost:5001/necdbweb',
+      UAT_ADMIN_USERNAME: 'mcpuser',
+      UAT_ADMIN_PASSWORD: 'placeholder-password',
+    });
+
+    expect(result.UAT_ADMIN_TOKEN_PATH).toBe('/auth/mcp-token');
+    expect(result.UAT_ADMIN_TOKEN_VALIDITY_DAYS).toBe(90);
+    expect(result.UAT_ADMIN_TIMEOUT_MS).toBe(5000);
+    expect(result.UAT_ADMIN_MAX_RESPONSE_BYTES).toBe(1048576);
+  });
 });

@@ -1,42 +1,43 @@
-V# Task List: NEC MCP Server Phase 1 (Read-Only NestJS Pilot)
+# Task List: NEC MCP Server (Master Plan)
 
 > [!IMPORTANT]
-> Stop after each step, report what was and wasn't verified, and wait for approval before starting the next step.
+> Work on one phase at a time, only the one requested. Stop after each phase, report files changed, tests run, results, and anything not verified, and wait for approval.
 
-## 1. Step 1: Clean Starter
-- [ ] Initialize a fresh git repository without copying `.env`, `ssl/`, `logs/`, `sample_db/`, `dist/`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, or old `.git/` *(legacy artifacts removed; `.git/` is read-only in this sandbox so fresh `git init` must be done outside)*
-- [x] Remove legacy feature modules: `src/modules/auth/`, `src/modules/user/`, `src/modules/apifetch/`, `src/modules/email-send/`, and any `telegraphic-transfer` references
-- [x] Remove `src/config/kafka/`, `src/config/redis/`, `src/helpers/cipher.ts`, `src/helpers/interceptor.ts`, `src/helpers/responseHelper.ts`, `locales/`, and `ssl/`
-- [x] Remove `src/middleware/guards/AuthModuleGuard.ts`, `src/middleware/guards/JwtAuthGuard.ts`, `src/dto/auth.dto.ts`, `src/dto/user.dto.ts`, `src/models/user.model.ts`, and `i18n-2` / Swagger setup from `src/main.ts` and `src/app.module.ts`
-- [x] Prune unused dependencies from `package.json` (including `tedious`, `bcryptjs`, `kafkajs`, `ioredis`, `nestjs-redis`, `redis`, `i18n-2`, `@nestjs/swagger`, `swagger-ui-express`, `@nestjs/passport`, `passport*`, `@nestjs/jwt`, `jsonwebtoken`, `@nestjs/axios`, `axios`, `@nestjs/microservices`, `@nestjs/platform-fastify`) and regenerate single `package-lock.json`
-- [x] Create `.env.example` with variable names only; update `.gitignore` and add `.dockerignore` to ignore `.env`, keys, and certificates
-- [x] Add startup configuration validation in `src/config/` + `ConfigModule.forRoot({ validate })` in `src/app.module.ts` so missing required env vars fail fast
-- [x] Remove hardcoded SSL passphrase/certs from `src/main.ts` (TLS terminates at reverse proxy) and restrict CORS to configured `CORS_ALLOWED_ORIGINS`
-- [x] Update `src/middleware/loggerMiddleware.ts` and `src/config/winstonLog.ts` to never log request bodies or `Authorization` headers
-- [x] Update `src/config/database/database.config.ts` to remove `decrypt()` calls and stop interpolating SQL bind values in `sequelizeLogging`
-- [x] Update `Dockerfile` to Node 24, `npm ci`, non-root `node` user, and no `.env` or `ssl/` copied into the image
-- [x] Fix Jest (`package.json`, `test/jest-e2e.json`) and TypeScript (`tsconfig.json`, `tsconfig.build.json`) configs; update `README.md` and `PROJECT_CONTEXT.md`
-- [x] Verify Step 1: run `npm ci`, `npm run build`, `npm run lint`, `npm test`, secret scan, and `npm audit` (fix or document findings)
+## Phase 1: Finish the Core
+- [ ] Initialize a fresh git repository outside the sandbox without copying legacy `.env`, `ssl/`, `logs/`, `sample_db/`, `dist/`, or old `.git/` *(human task)*
+- [x] Clean NestJS 12 / TypeScript / Node 24 starter, startup env validation (`src/config/env.validation.ts`), CORS allowlist, non-root `Dockerfile`, and console/file-only Winston logging (Sequelize `logging: false`)
+- [x] Configure `/mcp` Streamable HTTP endpoint (`src/modules/mcp/mcp.module.ts`) with configurable `HOST` and `MCP_ALLOWED_HOSTS`, plus `list_systems` (`NEC-01`..`NEC-15` sample registry)
+- [x] Implement external OIDC JWT verification (`<= 15m` TTL), deny-by-default tool/system scopes (including when `system_id` is omitted), per-request revocation (`revoked_agents`), rate limiting, and fail-closed `INSERT`-only `audit_logs` (no `OUTPUT`/`RETURNING`, unverified tokens recorded as `unverified`, denied calls never `authorized`)
+- [x] Implement DB-backed emergency disconnect (`mcp_controls.block_all_agents` + `MCP_BLOCK_ALL_AGENTS` override) checked on every `/mcp` request including `tools/list`, failing closed if unreadable, with admin toggle docs in `README.md`
+- [x] Implement SQLite (`db:init`) + SQL Server (`mssql`/`tedious`, `db/mssql-setup.sql`) config, sanitized JSON/CSV import CLI (`--reviewed-by <name>`), and read-only paginated evidence tools (`list_open_defects`, `get_uat_status`, `get_test_results`)
+- [x] Verify unit tests (`npm test`) and SQLite E2E suites (`app`, `mcp`, `security`, `evidence`)
+- [ ] Run `test/mssql-permissions.e2e-spec.ts` against a real SQL Server test database (`TEST_MSSQL_ADMIN_URL` containing `test`), verify on Node 24, and build the Docker image
 
-## 2. Step 2: MCP Endpoint
-- [x] Check current documentation for `@nestjs/mcp`, `@modelcontextprotocol/server`, `@modelcontextprotocol/client`, and `zod`, then install them
-- [x] Configure `/mcp` Streamable HTTP endpoint (protocol `2026-07-28`) in `src/modules/mcp/` and bind server to `127.0.0.1` (`localhost`) until Step 3 is approved
-- [x] Implement read-only `list_systems` MCP tool returning `NEC-01` (mobile app), `NEC-03` (admin portal), and `NEC-07` (wallet) as `hosted access only`, and remaining `NEC-01`..`NEC-15` entries as `not yet assessed`
-- [x] Verify Step 2: add `test/mcp.e2e-spec.ts` using `@modelcontextprotocol/client` to list tools and call `list_systems`, and confirm it passes
+## Phase 2: Connect the Admin Service (UAT) *(Blocked: needs UAT URL, read-only key, API description)*
+- [ ] Build read-only UAT HTTP client with explicit `GET`-path allowlist, timeout, response size limit, env-only key (never logged), and strict field allowlisting
+- [ ] Implement `get_service_health`, `list_partners`, `get_partner_status`, and `get_sanitised_logs` following all tool conventions
+- [ ] Add unit, E2E (made-up responses), and path/method-denial tests, and update `README.md`
 
-## 3. Step 3: Security
-- [x] Implement `auth.verifier` (`src/modules/security/auth-verifier.service.ts`) to verify external IdP (Keycloak) JWT signature, `iss`, `aud`, `exp`, and `<= 15m` token lifetime
-- [x] Implement per-agent identity, tool-level scopes, and allowed `system_id` enforcement (deny by default) in `src/modules/security/policy.service.ts`
-- [x] Add per-request agent revocation check and global kill-switch (`MCP_BLOCK_ALL_AGENTS`)
-- [x] Add per-agent in-memory rate limiter
-- [x] Add `AuditLogModel` (`src/models/audit-log.model.ts`) and `AuditService` (`src/modules/audit/audit.service.ts`) to record `agent`, `tool`, `system`, `decision`, and `time` for every allowed or denied call
-- [x] Enforce fail-closed behavior: if authentication or audit logging fails, return no data
-- [x] Verify Step 3: add security tests covering missing token, expired token, >15m token, wrong audience, missing scope/disallowed system, revoked agent, kill switch, rate limit, and audit logging on every attempt
+## Phase 3: UAT Readiness and Security
+- [ ] Require company IdP JWKS (`OIDC_JWKS_URI`); disable static `OIDC_PUBLIC_KEY_PEM` outside `development`/`test`
+- [ ] Separate `development`, `uat`, and `production` configuration profiles
+- [ ] Add expiry dates to agent access grants
+- [ ] Add `/health` endpoint, central logging integration, and denial alerts
+- [ ] Add injection, secret leakage, write-attempt, and revocation tests; verify Docker image with reverse-proxy TLS
+- [ ] Complete architecture, security controls, onboarding, and known-limitations documentation for independent review
 
-## 4. Step 4: Evidence Tools
-- [x] Add Sequelize models `EvidenceDefectModel`, `EvidenceUatCaseModel`, and `EvidenceTestRunModel` in `src/models/` with `source` and `recorded_at` fields
-- [x] Add SQL Server role/permission SQL setup (`db/mssql-setup.sql`) granting `nec_mcp_server` `SELECT`-only on evidence tables & `revoked_agents` and `INSERT`-only on `audit_logs`
-- [x] Build standalone import CLI (`src/cli/import-evidence.ts`) to parse JSON/CSV test records, validate with `zod`, reject likely PII or secrets, and load into DB (with `--reviewed-by <name>` human review gate)
-- [x] Implement paginated read-only MCP tools in `src/modules/evidence/`: `list_open_defects(system_id?, severity?)`, `get_uat_status(system_id)`, and `get_test_results(system_id)`
-- [x] Ensure every evidence result includes `source` and `recorded_at`, and missing data returns `not_available` (never an empty list)
-- [ ] Verify Step 4: add contract tests for all three tools, importer PII/secret rejection tests, and SQL Server permission tests (`test/mssql-permissions.e2e-spec.ts`) confirming `nec_mcp_server` cannot modify evidence *(SQLite contract/importer tests pass; `test/mssql-permissions.e2e-spec.ts` skipped until `TEST_MSSQL_ADMIN_URL` is provided)*
+## Phase 4: 3BC Pilot *(Blocked: needs written approval of tool list & NEC data rules)*
+- [ ] Confirm 3BC MCP protocol version and sign-in method; add compatibility if needed
+- [ ] Configure one 3BC agent identity with minimum required scopes and `allowedSystems`
+- [ ] Script a wallet journey demonstration showing results, `audit_logs` entries, and immediate revocation
+
+## Phase 5: Remaining Tools and Systems *(Build each only when approved evidence source exists)*
+- [ ] Code tools (`list_repositories`, `read_source_file`) with repo allowlist, path-traversal/`.env`/key blocking, and secret redaction
+- [ ] Design tools (`get_system_architecture`, `get_api_specification`, `get_database_schema` structure-only)
+- [ ] Assurance tools (`get_security_summary`, `get_audit_evidence`, `get_incident_action_status`)
+- [ ] Operations tools (`get_release_status`, `get_synthetic_transaction` read-only, `get_reconciliation_report`)
+- [ ] Complete `NEC-01`..`NEC-15` and partner inventories (starting with Roots Finance)
+
+## Phase 6: Assessment and Acceptance
+- [ ] Trace journeys `J1`–`J13` (prioritising NEC KYC approval, Roots account creation, Roots KYC, wallet activation)
+- [ ] Compile acceptance evidence package for independent security/QA review and CTO sign-off
