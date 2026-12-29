@@ -194,6 +194,34 @@ class EnvironmentVariables {
   @Min(1024)
   @Max(10485760)
   UAT_ADMIN_MAX_RESPONSE_BYTES?: number = 1048576;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  LOG_FORWARD_URL?: string;
+
+  @IsOptional()
+  @IsIn(['error', 'warn', 'info', 'debug'])
+  LOG_FORWARD_MIN_LEVEL?: 'error' | 'warn' | 'info' | 'debug' = 'warn';
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  ALERT_WEBHOOK_URL?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  ALERT_DENIAL_THRESHOLD?: number = 5;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1000)
+  @Max(3600000)
+  ALERT_DENIAL_WINDOW_MS?: number = 60000;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

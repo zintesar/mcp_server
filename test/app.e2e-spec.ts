@@ -36,4 +36,15 @@ describe('AppController (e2e)', () => {
       .expect(200)
       .expect('Hello World!');
   });
+
+  it('/health (GET)', async () => {
+    const res = await request(app.getHttpServer()).get('/health').expect(200);
+    expect(res.body).toMatchObject({
+      status: 'ok',
+      service: 'nec-mcp-server',
+      database: 'up',
+      kill_switch: 'inactive',
+    });
+    expect(typeof res.body.timestamp).toBe('string');
+  });
 });

@@ -1,7 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { QueryTypes } from 'sequelize';
 import { Sequelize } from 'sequelize-typescript';
 import { DATABASE_CONNECTION } from '../../config/constants';
+import { AlertingService } from './alerting.service';
 
 export interface AuditRecordInput {
   agentId: string;
@@ -17,6 +18,7 @@ export class AuditService {
   constructor(
     @Inject(DATABASE_CONNECTION)
     private readonly sequelize: Sequelize,
+    @Optional() private readonly alertingService?: AlertingService,
   ) {}
 
   /**
@@ -42,5 +44,7 @@ export class AuditService {
         type: QueryTypes.INSERT,
       },
     );
+
+    this.alertingService?.evaluate(input);
   }
 }

@@ -57,6 +57,36 @@ const myConfig = {
 const myConfiglevelsKeyArray = Object.keys(myConfig.levels);
 const lowestLevel = myConfiglevelsKeyArray[myConfiglevelsKeyArray.length - 1];
 
+export function buildCentralLogTransport(
+  forwardUrl = process.env.LOG_FORWARD_URL,
+  level = process.env.LOG_FORWARD_MIN_LEVEL || 'warn',
+): transports.HttpTransportInstance | null {
+  if (!forwardUrl?.trim() || process.env.NODE_ENV === 'test') {
+    return null;
+  }
+  try {
+    const parsed = new URL(forwardUrl.trim());
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return null;
+    }
+    return new transports.Http({
+      host: parsed.hostname,
+      port: parsed.port
+        ? Number(parsed.port)
+        : parsed.protocol === 'https:'
+          ? 443
+          : 80,
+      path: `${parsed.pathname}${parsed.search}`,
+      ssl: parsed.protocol === 'https:',
+      level,
+    });
+  } catch {
+    return null;
+  }
+}
+
+const centralTransport = buildCentralLogTransport();
+
 export const winstonLogOptions: LoggerOptions = {
   levels: myConfig.levels,
   format: combine(
@@ -72,6 +102,7 @@ export const winstonLogOptions: LoggerOptions = {
       format: combine(format.colorize(), myFormat),
     }),
     ...(process.env.NODE_ENV === 'test' ? [] : [infotransport, errortransport]),
+    ...(centralTransport ? [centralTransport] : []),
   ],
 };
 
