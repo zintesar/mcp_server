@@ -78,6 +78,13 @@ To run the SQL Server permission tests against an empty test database (the datab
 TEST_MSSQL_ADMIN_URL=mssql://<admin_user>:<admin_pass>@127.0.0.1:1433/nec_mcp_test DB_TRUST_SERVER_CERTIFICATE=true npm run test:e2e -- test/mssql-permissions.e2e-spec.ts
 ```
 
+## Documentation
+- [Architecture](docs/ARCHITECTURE.md)
+- [Security Controls](docs/SECURITY_CONTROLS.md)
+- [Agent Onboarding](docs/AGENT_ONBOARDING.md)
+- [Known Limitations](docs/KNOWN_LIMITATIONS.md)
+- [Admin Service Endpoint Report](docs/ADMIN_ENDPOINT_REPORT.md)
+
 ## Scripts
 ```bash
 npm ci

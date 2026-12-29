@@ -135,25 +135,25 @@
 ## Phase 3: UAT Readiness & Security
 
 32. **Task Title:** Enforce Company IdP JWKS & Disable Local Keys in UAT/Prod
-    **Task Details:** Require `OIDC_JWKS_URI` and reject `OIDC_PUBLIC_KEY_PEM` outside `development`/`test`. Status: Backlog.
+    **Task Details:** Require `OIDC_JWKS_URI` and reject `OIDC_PUBLIC_KEY_PEM` outside `development`/`test` in `env.validation.ts` and `AuthVerifierService`. Status: Done.
     **Task Start Date - Task End Date:** 09-01-2027 - 09-01-2027
 
 33. **Task Title:** Separate Development, UAT & Production Config Profiles
-    **Task Details:** Split environment validation and example templates cleanly for `development`, `uat`, and `production`. Status: Backlog.
+    **Task Details:** Added `uat` profile support (`DB_NAME_UAT`, `database.config.ts`, `env.validation.ts`) and `.env.development.example`, `.env.uat.example`, `.env.production.example`. Status: Done.
     **Task Start Date - Task End Date:** 10-01-2027 - 10-01-2027
 
 34. **Task Title:** Add Expiry Dates to Agent Access Grants
-    **Task Details:** Support `expires_at` on `PolicyService` agent policies and deny expired grants with an audited reason. Status: Backlog.
+    **Task Details:** Added `expires_at` on `AgentPolicy` and `PolicyService` (`policy_grant_expired` / `policy_grant_invalid_expiry` fail-closed denial + audit). Status: Done.
     **Task Start Date - Task End Date:** 11-01-2027 - 11-01-2027
 
 35. **Task Title:** Add Health Endpoint, Central Logging & Denial Alerts
-    **Task Details:** Expose `/health`, wire central log forwarding, and add alerting hooks for repeated denial/kill-switch events. Status: Backlog.
+    **Task Details:** Exposed `GET /health`, added central HTTP log forwarding (`LOG_FORWARD_URL`), and added `AlertingService` hooks for kill-switch and repeated denial events. Status: Done.
     **Task Start Date - Task End Date:** 12-01-2027 - 13-01-2027
 
 36. **Task Title:** Add Injection, Leakage, Write & Revocation Security Tests
-    **Task Details:** Expand E2E/unit security suite covering prompt/SQL injection payloads, secret leakage, write-attempt rejection, and live revocation. Status: Backlog.
+    **Task Details:** Expanded `test/security.e2e-spec.ts` covering SQL/prompt injection payloads, secret leakage prevention, write-attempt rejection, and live DB revocation. Status: Done.
     **Task Start Date - Task End Date:** 13-01-2027 - 14-01-2027
 
 37. **Task Title:** Complete Architecture, Controls, Onboarding & Limitations Docs
-    **Task Details:** Write architecture, security controls, agent onboarding, and known-limitations docs for independent reviewer sign-off. Status: Backlog.
+    **Task Details:** Created `docs/ARCHITECTURE.md`, `docs/SECURITY_CONTROLS.md`, `docs/AGENT_ONBOARDING.md`, and `docs/KNOWN_LIMITATIONS.md` for independent reviewer sign-off. Status: Done.
     **Task Start Date - Task End Date:** 14-01-2027 - 15-01-2027
