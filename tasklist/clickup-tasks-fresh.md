@@ -104,31 +104,31 @@
 
 25. **Task Title:** Obtain UAT Base URL & Non-OTP Read-Only Credential
     **Task Details:** Configured `UAT_ADMIN_BASE_URL` and `POST /auth/mcp-token` 90-day bearer token integration via env vars (`UAT_ADMIN_USERNAME`, `UAT_ADMIN_PASSWORD`). Status: Done.
-    **Task Start Date - Task End Date:** 02-01-2027 - 03-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 26. **Task Title:** Collect UAT `GET` API Specs & Approved Field List
     **Task Details:** Completed static Admin Service endpoint analysis and field classification in `docs/ADMIN_ENDPOINT_REPORT.md` (`get_service_health` has no upstream endpoint yet). Status: Done (Partial — `get_service_health` upstream gap).
-    **Task Start Date - Task End Date:** 03-01-2027 - 04-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 27. **Task Title:** Build Strict `GET`-Only UAT HTTP Client
     **Task Details:** Implemented `UatAdminClient` with explicit `GET`-path allowlist (`UAT_ADMIN_GET_ALLOWLIST`), 90-day token caching/401 refresh, request timeout, response size cap, and env-only auth (never logged). Status: Done.
-    **Task Start Date - Task End Date:** 04-01-2027 - 05-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 28. **Task Title:** Implement Response Sanitizer & Field Allowlister
     **Task Details:** Implemented `uat-admin.sanitizer.ts` to drop unknown fields and strip `config_json`, `active_flow`, `credentials`, `vault_path`, emails, `api_url`, `ref_id`, and request/response bodies. Status: Done.
-    **Task Start Date - Task End Date:** 05-01-2027 - 05-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 29. **Task Title:** Implement `get_service_health` & `list_partners` Tools
     **Task Details:** Exposed both read-only tools in `UatAdminToolsService` with `zod` schemas, `McpSecurityGuard`, `allowedSystems` (`NEC-03`), `source`, `recorded_at`, and `not_available` fallback for `get_service_health`. Status: Done (health returns `not_available` until upstream `/health` exists).
-    **Task Start Date - Task End Date:** 06-01-2027 - 06-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 30. **Task Title:** Implement `get_partner_status` & `get_sanitised_logs` Tools
     **Task Details:** Exposed both read-only tools with pagination, `Roots` log routing (`/banking-providers/api-logs`), `not_available` fallback, and strict field sanitization. Status: Done.
-    **Task Start Date - Task End Date:** 07-01-2027 - 07-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 31. **Task Title:** Add UAT Unit, E2E & Path/Method-Denial Tests
     **Task Details:** Added unit tests (`uat-admin.client.spec.ts`, `uat-admin.sanitizer.spec.ts`, `uat-admin.service.spec.ts`) and E2E tests (`test/uat-admin.e2e-spec.ts`) with mocked responses and path-denial checks. Status: Done.
-    **Task Start Date - Task End Date:** 08-01-2027 - 08-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 ---
 
@@ -136,24 +136,24 @@
 
 32. **Task Title:** Enforce Company IdP JWKS & Disable Local Keys in UAT/Prod
     **Task Details:** Require `OIDC_JWKS_URI` and reject `OIDC_PUBLIC_KEY_PEM` outside `development`/`test` in `env.validation.ts` and `AuthVerifierService`. Status: Done.
-    **Task Start Date - Task End Date:** 09-01-2027 - 09-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 33. **Task Title:** Separate Development, UAT & Production Config Profiles
     **Task Details:** Added `uat` profile support (`DB_NAME_UAT`, `database.config.ts`, `env.validation.ts`) and `.env.development.example`, `.env.uat.example`, `.env.production.example`. Status: Done.
-    **Task Start Date - Task End Date:** 10-01-2027 - 10-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 34. **Task Title:** Add Expiry Dates to Agent Access Grants
     **Task Details:** Added `expires_at` on `AgentPolicy` and `PolicyService` (`policy_grant_expired` / `policy_grant_invalid_expiry` fail-closed denial + audit). Status: Done.
-    **Task Start Date - Task End Date:** 11-01-2027 - 11-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 35. **Task Title:** Add Health Endpoint, Central Logging & Denial Alerts
     **Task Details:** Exposed `GET /health`, added central HTTP log forwarding (`LOG_FORWARD_URL`), and added `AlertingService` hooks for kill-switch and repeated denial events. Status: Done.
-    **Task Start Date - Task End Date:** 12-01-2027 - 13-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 36. **Task Title:** Add Injection, Leakage, Write & Revocation Security Tests
     **Task Details:** Expanded `test/security.e2e-spec.ts` covering SQL/prompt injection payloads, secret leakage prevention, write-attempt rejection, and live DB revocation. Status: Done.
-    **Task Start Date - Task End Date:** 13-01-2027 - 14-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
 
 37. **Task Title:** Complete Architecture, Controls, Onboarding & Limitations Docs
     **Task Details:** Created `docs/ARCHITECTURE.md`, `docs/SECURITY_CONTROLS.md`, `docs/AGENT_ONBOARDING.md`, and `docs/KNOWN_LIMITATIONS.md` for independent reviewer sign-off. Status: Done.
-    **Task Start Date - Task End Date:** 14-01-2027 - 15-01-2027
+    **Task Start Date - Task End Date:** 29-12-2026 - 29-12-2026
